@@ -3,7 +3,7 @@
 **Everyday tools for network designers**: power, telecom, water and gas.
 It turns CAD drawings into KMZ files that land in the right place, and lets you edit and colour KMZ files.
 It also builds PowerPoint presentations from spreadsheets.
-Everything runs on your own computer in a simple window. You do not need to know the command line.
+Everything runs on your own computer, in a map-first window that looks like the GIS tools you already use: satellite imagery with street names by default, plus street, light and terrain maps. You do not need to know the command line.
 
 ![CAD to KMZ, located automatically](docs/screenshots/cad-located.jpg)
 
@@ -168,7 +168,7 @@ The shifts are IBGE's official three-parameter translations. Accuracy is about 1
 Projetista runs as a small local web server on `127.0.0.1` that only your computer can reach. Your files never leave your machine. The internet is used only for:
 
 - **address searches**, through [OpenStreetMap Nominatim](https://nominatim.org). Projetista sends one request per second at most, following its [usage policy](https://operations.osmfoundation.org/policies/nominatim/). You can turn off searching for addresses found in drawings, in *Options* or with `--offline`;
-- **map backgrounds**, from OpenStreetMap and Esri World Imagery. Without internet the drawing is still shown, without the background.
+- **map backgrounds**, from Esri's public map services (satellite imagery with road and place labels, street map, light grey map, terrain). Without internet the drawing is still shown, without the background.
 
 Recent project locations are remembered in your browser only, to help place the next drawing.
 
@@ -202,4 +202,4 @@ Projetista is free software. It is released under the **GNU General Public Licen
 You may use, study, share and modify it. If you distribute a modified version, you must share its source code under the same license.
 Third-party components and their licenses are listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
 
-Map data © OpenStreetMap contributors. Imagery © Esri and its partners.
+Address data © OpenStreetMap contributors. Map tiles and imagery © Esri and its partners.

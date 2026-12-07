@@ -29,8 +29,10 @@ These crates are compiled into the binary. Run `cargo tree` for the exact set.
 
 - **Address search:** [OpenStreetMap Nominatim](https://nominatim.org). Data © OpenStreetMap contributors, [ODbL](https://www.openstreetmap.org/copyright). Used under the [Nominatim usage policy](https://operations.osmfoundation.org/policies/nominatim/).
 - **Map backgrounds:**
-  - OpenStreetMap tiles (© OpenStreetMap contributors);
-  - Esri World Imagery (© Esri, Maxar, Earthstar Geographics and the GIS user community). These are used for on-screen preview only.
+  - Esri World Imagery (© Esri, Maxar, Earthstar Geographics and the GIS user community), with the Esri World Transportation and World Boundaries and Places reference layers;
+  - Esri World Street Map, World Light Gray Canvas and World Topographic Map (© Esri, HERE, Garmin, OpenStreetMap contributors and the GIS user community).
+
+  These are loaded from Esri's public tile services for on-screen preview only. Their use is subject to [Esri's terms of use](https://www.esri.com/en-us/legal/terms/full-master-agreement).
 
 ## External converters (optional, not bundled)
 

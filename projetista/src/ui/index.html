@@ -9,193 +9,285 @@
 <script src="/vendor/leaflet/leaflet.js"></script>
 <style>
 :root{
-  --bg:#f4f6fb; --card:#fff; --ink:#151a2d; --muted:#6b7290; --line:#e3e7f1;
-  --pri:#4f46e5; --pri2:#7c3aed; --ok:#10b981; --warn:#f59e0b; --err:#ef4444; --side:#0f1426;
-  --r:14px; --sh:0 1px 2px rgba(16,24,40,.04),0 8px 24px rgba(16,24,40,.06);
+  --bg:#f5f6f7; --panel:#fff; --ink:#1f2328; --muted:#656d76; --line:#d0d7de; --line2:#e7eaee; --soft:#f6f8fa;
+  --acc:#1a73e8; --acc-d:#1558b0; --acc-bg:#e8f0fe; --acc-line:#b9d1f7;
+  --ok:#1a7f37; --ok-bg:#effaf2; --warn:#9a6700; --warn-bg:#fff8e1; --err:#cf222e; --err-bg:#ffebe9;
+  --bar:#1f2328; --r:4px;
 }
 *{box-sizing:border-box}
 html,body{margin:0;height:100%}
-body{font:15px/1.5 "Inter","Segoe UI",system-ui,-apple-system,sans-serif;color:var(--ink);background:var(--bg);display:flex}
-aside{width:250px;background:var(--side);color:#c9cee3;padding:22px 14px;display:flex;flex-direction:column;gap:4px;flex-shrink:0}
-.logo{display:flex;align-items:center;gap:10px;color:#fff;font-weight:700;font-size:18px;padding:4px 10px 22px}
-.logo i{width:34px;height:34px;border-radius:10px;background:linear-gradient(135deg,var(--pri),var(--pri2));display:grid;place-items:center;font-style:normal}
-nav button{all:unset;display:flex;gap:12px;align-items:center;padding:11px 12px;border-radius:10px;cursor:pointer;font-weight:500;width:100%;box-sizing:border-box}
-nav button:hover{background:#1b2240;color:#fff}
-nav button.active{background:linear-gradient(135deg,rgba(79,70,229,.35),rgba(124,58,237,.25));color:#fff}
-nav svg{width:19px;height:19px;flex-shrink:0}
-.side-foot{margin-top:auto;display:flex;flex-direction:column;gap:10px;padding:10px}
-.side-foot small{font-size:12px;color:#6c7393}
-.lang{display:flex;background:#1b2240;border-radius:9px;padding:3px}
-.lang button{all:unset;flex:1;text-align:center;padding:5px;border-radius:7px;cursor:pointer;font-size:13px;font-weight:600}
-.lang button.on{background:#fff;color:var(--side)}
-.quit{all:unset;cursor:pointer;font-size:13px;color:#9aa1bb;padding:6px 0}
-.quit:hover{color:#fca5a5}
-main{flex:1;overflow:auto;padding:34px 40px 60px}
-h1{margin:0 0 4px;font-size:26px;letter-spacing:-.02em}
-.sub{color:var(--muted);margin:0 0 26px;max-width:860px}
-.screen{display:none;max-width:1260px}
-.screen.active{display:block;animation:rise .25s ease}
-@keyframes rise{from{opacity:0;transform:translateY(6px)}to{opacity:1}}
-.grid{display:grid;grid-template-columns:minmax(360px,460px) 1fr;gap:22px;align-items:start}
-.grid2{display:grid;grid-template-columns:1fr 1fr;gap:22px;align-items:start}
-.tools{display:grid;grid-template-columns:repeat(auto-fit,minmax(420px,1fr));gap:22px}
-@media(max-width:1050px){.grid,.grid2{grid-template-columns:1fr}aside{width:70px}aside span,.logo b,.side-foot small,.side-foot .lang{display:none}}
-.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh);padding:22px}
-.card h3{margin:0 0 12px;font-size:15px}
-.sticky{position:sticky;top:20px}
-label.f{display:block;font-size:13px;font-weight:600;color:#39405c;margin:14px 0 6px}
-input[type=text],input[type=number],select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:10px;font:inherit;background:#fbfcfe;color:var(--ink);transition:.15s}
-input:focus,select:focus,textarea:focus{outline:none;border-color:var(--pri);box-shadow:0 0 0 3px rgba(79,70,229,.15);background:#fff}
-textarea{font-family:ui-monospace,Consolas,monospace;font-size:13px;min-height:90px}
-input[type=range]{width:100%;accent-color:var(--pri)}
-.row{display:flex;gap:10px;align-items:center}.row>*{flex:1}
-.drop{border:2px dashed #c9cfe2;border-radius:var(--r);padding:24px 16px;text-align:center;cursor:pointer;transition:.2s;background:#fafbff;color:var(--muted)}
-.drop:hover,.drop.over{border-color:var(--pri);background:#f1f0ff;color:var(--pri)}
-.drop b{display:block;color:var(--ink);font-size:15px;margin-bottom:2px}
-.drop.full{border-style:solid;border-color:var(--ok);background:#effcf6;color:#0b7a55}
-.drop svg{width:30px;height:30px;margin-bottom:6px}
-.btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:8px;padding:12px 20px;border-radius:11px;font-weight:600;cursor:pointer;background:linear-gradient(135deg,var(--pri),var(--pri2));color:#fff;box-shadow:0 6px 16px rgba(79,70,229,.3);transition:.15s;text-align:center}
-.btn:hover{transform:translateY(-1px);box-shadow:0 10px 22px rgba(79,70,229,.35)}
-.btn.block{width:100%;margin-top:18px}
-.btn.sec{background:#fff;color:var(--ink);border:1px solid var(--line);box-shadow:none}
-.btn.sec:hover{border-color:var(--pri);color:var(--pri)}
-.btn.sm{padding:7px 12px;font-size:13px;border-radius:9px}
-.btn.green{background:linear-gradient(135deg,#10b981,#059669);box-shadow:0 6px 16px rgba(16,185,129,.3)}
-.btn[disabled]{opacity:.55;pointer-events:none}
-.spin{width:16px;height:16px;border:2px solid rgba(255,255,255,.5);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;display:inline-block}
-.btn.sec .spin,.status .spin{border-color:rgba(79,70,229,.3);border-top-color:var(--pri)}
-@keyframes sp{to{transform:rotate(360deg)}}
-.chips{display:flex;flex-wrap:wrap;gap:7px;margin-top:8px}
-.chip{padding:5px 11px;border-radius:999px;font-size:12.5px;border:1px solid var(--line);background:#fff;cursor:pointer;user-select:none;display:inline-flex;gap:6px;align-items:center}
-.chip.on{background:#eef0ff;border-color:#c7c9ff;color:#3730a3}
-.chip .dot{width:9px;height:9px;border-radius:50%}
-.chip.bad{background:#fff1f2;border-color:#fecdd3;color:#be123c}
-details{margin-top:16px;border-top:1px solid var(--line);padding-top:12px}
-summary{cursor:pointer;font-weight:600;font-size:13px;color:var(--muted)}
-.check{display:flex;gap:9px;align-items:center;margin-top:12px;font-size:14px;cursor:pointer}
-.check input{width:17px;height:17px;accent-color:var(--pri);flex:0 0 17px}
-.map{height:560px;border-radius:var(--r);overflow:hidden;border:1px solid var(--line);background:#e9edf5;position:relative}
-.empty{height:100%;display:grid;place-items:center;color:var(--muted);text-align:center;padding:30px}
-.log{margin-top:14px;font-size:13.5px;display:flex;flex-direction:column;gap:6px}
-.log div{padding:9px 12px;border-radius:9px;background:#f3f5fa}
-.log .err{background:#fef2f2;color:#b91c1c}
-.log .ok{background:#ecfdf5;color:#047857}
-.result{display:none;margin-top:16px;gap:10px;align-items:center;justify-content:space-between;background:#ecfdf5;border:1px solid #a7f3d0;border-radius:12px;padding:12px 14px}
-.result.show{display:flex}
-.status{display:flex;gap:10px;align-items:center;padding:12px 14px;border-radius:12px;margin-top:14px;font-size:14px}
-.status.ok{background:#ecfdf5;color:#065f46;border:1px solid #a7f3d0}
-.status.warn{background:#fffbeb;color:#92400e;border:1px solid #fde68a}
-.status.ask{background:#eef2ff;color:#3730a3;border:1px solid #c7d2fe}
-.status.busy{background:#f3f5fa;color:var(--muted)}
-.steps{list-style:none;margin:10px 0 0;padding:0;font-size:13px}
-.steps li{display:flex;gap:8px;padding:5px 0;border-bottom:1px dashed var(--line)}
-.steps li:last-child{border:0}
-.steps .i{flex:0 0 18px;text-align:center;font-weight:700}
-.steps .y{color:var(--ok)}.steps .n{color:#b3b9cc}
-.steps small{display:block;color:var(--muted)}
-table{width:100%;border-collapse:collapse;font-size:13.5px}
-th{text-align:left;color:var(--muted);font-weight:600;font-size:12px;text-transform:uppercase;letter-spacing:.04em}
-th,td{padding:9px 10px;border-bottom:1px solid var(--line)}
-tr:last-child td{border-bottom:0}
-.num{text-align:right;font-variant-numeric:tabular-nums}
-.rule{border:1px solid var(--line);border-left:5px solid var(--pri);border-radius:12px;padding:14px;margin-bottom:12px;background:#fcfcff}
-.rule-top{display:flex;gap:8px;align-items:center}
-.rule-top input[type=text]{font-weight:600}
-input[type=color]{width:42px;height:40px;border:1px solid var(--line);border-radius:10px;padding:3px;background:#fff;cursor:pointer;flex:0 0 42px}
-.cond{display:grid;grid-template-columns:1fr 1fr 1fr 28px;gap:7px;margin-top:8px}
-.x{all:unset;cursor:pointer;color:#9aa1bb;display:grid;place-items:center;border-radius:8px;min-width:24px;min-height:24px}
-.x:hover{background:#fee2e2;color:var(--err)}
-.muted{font-size:12.5px;color:var(--muted)}
-.tag{display:inline-block;padding:2px 9px;border-radius:999px;background:#eef0ff;color:#3730a3;font-size:12px;font-weight:600}
-.badge{display:inline-flex;gap:6px;align-items:center;padding:4px 10px;border-radius:999px;font-size:12px;font-weight:600}
-.badge.ok{background:#ecfdf5;color:#047857}.badge.warn{background:#fffbeb;color:#92400e}
-.toast{position:fixed;right:24px;bottom:24px;background:#111827;color:#fff;padding:13px 18px;border-radius:12px;box-shadow:0 12px 30px rgba(0,0,0,.25);transform:translateY(160px);transition:.3s;max-width:460px;z-index:9999}
-.toast.show{transform:none}.toast.err{background:#b91c1c}
-.radio{display:flex;gap:10px;margin-top:6px}
-.radio label{flex:1;border:1px solid var(--line);border-radius:11px;padding:12px;cursor:pointer;font-size:13.5px}
-.radio input{accent-color:var(--pri);margin-right:6px}
-.radio label:has(input:checked){border-color:var(--pri);background:#f4f3ff}
-.toolbar{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px;align-items:center}
-.adjust{margin-top:14px;padding:16px;border:1px solid #c7d2fe;background:#f8f8ff;border-radius:12px;display:none}
-.adjust.show{display:block}
-.pad{display:grid;grid-template-columns:repeat(3,36px);gap:4px;justify-content:start}
-.pad button{all:unset;height:36px;border:1px solid var(--line);border-radius:8px;background:#fff;display:grid;place-items:center;cursor:pointer;font-size:16px}
-.pad button:hover{border-color:var(--pri);color:var(--pri)}
-.map.adjusting{outline:3px solid var(--pri);outline-offset:-3px;cursor:move}
-.map.picking{cursor:crosshair}
-.map-hint{position:absolute;left:50%;top:12px;transform:translateX(-50%);z-index:900;background:#111827;color:#fff;padding:8px 14px;border-radius:999px;font-size:13px;pointer-events:none;display:none;white-space:nowrap}
+body{font:13px/1.45 "Segoe UI",system-ui,-apple-system,"Helvetica Neue",Arial,sans-serif;color:var(--ink);background:var(--bg);display:flex;flex-direction:column;overflow:hidden}
+svg.i{width:16px;height:16px;flex-shrink:0}
+
+/* ---------- app bar */
+.appbar{height:44px;background:var(--bar);color:#c9d1d9;display:flex;align-items:center;padding:0 6px 0 14px;flex-shrink:0;gap:20px}
+.brand{display:flex;align-items:center;gap:8px;font-weight:600;font-size:14px;color:#fff;letter-spacing:.01em}
+.brand svg{width:18px;height:18px;color:#8ab4f8}
+nav{display:flex;height:100%}
+nav button{all:unset;padding:0 14px;height:100%;display:flex;align-items:center;cursor:pointer;color:#9da7b3;border-bottom:2px solid transparent;border-top:2px solid transparent;font-weight:500;white-space:nowrap}
+nav button:hover{color:#fff}
+nav button.active{color:#fff;border-bottom-color:#8ab4f8}
+.bar-right{margin-left:auto;display:flex;align-items:center;gap:6px}
+.iconbtn{all:unset;display:grid;place-items:center;width:32px;height:32px;border-radius:var(--r);cursor:pointer;color:#9da7b3}
+.iconbtn:hover{background:#30363d;color:#fff}
+.iconbtn.quit:hover{color:#ff7b72}
+#cad-conv{display:flex;align-items:center}
+.conv{display:inline-flex;align-items:center;gap:6px;font-size:12px;color:#9da7b3;padding:4px 8px;border-radius:var(--r);text-decoration:none}
+.conv i{width:7px;height:7px;border-radius:50%;background:#3fb950}
+.conv.warn i{background:#d29922}
+a.conv:hover{background:#30363d;color:#fff}
+.lang{display:flex;border:1px solid #444c56;border-radius:var(--r);overflow:hidden;margin:0 4px}
+.lang button{all:unset;padding:3px 9px;cursor:pointer;font-size:12px;font-weight:600;color:#9da7b3}
+.lang button.on{background:#c9d1d9;color:var(--bar)}
+
+/* ---------- screens */
+main{flex:1;min-height:0;position:relative}
+.screen{display:none;height:100%}
+.screen.split.active{display:grid;grid-template-columns:400px minmax(0,1fr)}
+.screen.page.active{display:block;overflow:auto}
+.panel{background:var(--panel);border-right:1px solid var(--line);overflow:auto;min-height:0}
+.panel-head{padding:14px 16px 12px;border-bottom:1px solid var(--line2)}
+.panel-head h1,.page-head h1{font-size:15px;margin:0;font-weight:600}
+.panel-head p,.page-head p{margin:4px 0 0;color:var(--muted);font-size:12px}
+.sec{padding:12px 16px;border-bottom:1px solid var(--line2)}
+.sec-title,details.sec>summary{font-size:11px;text-transform:uppercase;letter-spacing:.06em;font-weight:600;color:var(--muted);margin:0 0 8px}
+details.sec>summary{cursor:pointer;list-style:none;margin:0;display:flex;align-items:center;gap:6px;user-select:none}
+details.sec>summary::-webkit-details-marker{display:none}
+details.sec>summary::before{content:"";width:0;height:0;border-left:4px solid currentColor;border-top:4px solid transparent;border-bottom:4px solid transparent;transition:transform .15s}
+details.sec[open]>summary{margin-bottom:10px}
+details.sec[open]>summary::before{transform:rotate(90deg)}
+.page-inner{max-width:1100px;margin:0 auto;padding:18px 24px 40px}
+.page-head{margin-bottom:14px}
+.cols{display:grid;grid-template-columns:1fr 1fr;gap:16px;align-items:start}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:6px;padding:14px 16px}
+.card h3{margin:0 0 10px;font-size:13px;font-weight:600}
+
+/* ---------- map */
+.map{height:100%;position:relative;background:#dfe3e8;min-height:0}
+.map-empty{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:700;background:#fff;border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;color:var(--muted);box-shadow:0 2px 8px rgba(0,0,0,.15);pointer-events:none;max-width:340px;text-align:center}
+.map.adjusting{outline:2px solid var(--acc);outline-offset:-2px;cursor:move}
+.map.picking,.map.picking .leaflet-interactive{cursor:crosshair}
+.map-hint{position:absolute;left:50%;top:10px;transform:translateX(-50%);z-index:900;background:rgba(31,35,40,.92);color:#fff;padding:6px 12px;border-radius:var(--r);font-size:12px;pointer-events:none;display:none;white-space:nowrap}
 .map-hint.show{display:block}
-.legend-box{position:absolute;right:10px;bottom:28px;z-index:800;background:rgba(255,255,255,.95);border-radius:12px;box-shadow:var(--sh);padding:10px 12px;max-height:60%;overflow:auto;font-size:12.5px;min-width:170px}
-.legend-box label{display:flex;gap:8px;align-items:center;padding:3px 0;cursor:pointer}
-.legend-box .sw{width:14px;height:14px;border-radius:4px;flex:0 0 14px;border:1px solid rgba(0,0,0,.1)}
-.legend-box b{display:block;margin-bottom:4px}
-.group{border:1px solid var(--line);border-radius:12px;padding:12px;margin-bottom:10px;background:#fcfcff}
-.group.hidden-g{opacity:.55}
-.group-top{display:flex;gap:8px;align-items:center}
-.group-top input[type=text]{font-weight:600;padding:8px 10px}
-.group .mini{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
-.group .mini label{font-size:12px;color:var(--muted);display:block}
-.overlay{position:fixed;inset:0;background:rgba(15,20,38,.6);z-index:9998;display:none;place-items:center;color:#fff;font-size:22px;font-weight:600}
+.leaflet-container{font:12px/1.4 "Segoe UI",system-ui,sans-serif;background:#dfe3e8}
+.leaflet-bar{border:0!important;box-shadow:0 1px 4px rgba(0,0,0,.3)!important;border-radius:var(--r)!important}
+.leaflet-bar a{width:30px!important;height:30px!important;line-height:30px!important;color:var(--ink)!important;font-size:18px;display:grid!important;place-items:center}
+.leaflet-bar a:first-child{border-top-left-radius:var(--r)!important;border-top-right-radius:var(--r)!important}
+.leaflet-bar a:last-child{border-bottom-left-radius:var(--r)!important;border-bottom-right-radius:var(--r)!important}
+.leaflet-bar a svg{width:16px;height:16px}
+.leaflet-control-scale-line{border-color:#3d444d;background:rgba(255,255,255,.8);font-size:11px}
+.leaflet-control-attribution{font-size:10px}
+.basemaps{display:flex;background:#fff;border-radius:var(--r);box-shadow:0 1px 4px rgba(0,0,0,.3);overflow:hidden}
+.basemaps button{all:unset;padding:6px 10px;cursor:pointer;font-size:12px;font-weight:500;color:var(--ink);border-right:1px solid var(--line2)}
+.basemaps button:last-child{border-right:0}
+.basemaps button:hover{background:var(--soft)}
+.basemaps button.on{background:var(--acc);color:#fff}
+.coords{background:rgba(255,255,255,.88);padding:2px 8px;font-size:11px;font-variant-numeric:tabular-nums;border-radius:2px;color:var(--ink);white-space:nowrap;margin-bottom:2px!important}
+.coords:empty{display:none}
+.legend-box{background:#fff;border-radius:var(--r);box-shadow:0 1px 4px rgba(0,0,0,.3);width:230px;font-size:12px;overflow:hidden}
+.legend-box .lb-head{display:flex;align-items:center;justify-content:space-between;padding:7px 10px;font-weight:600;cursor:pointer;user-select:none;border-bottom:1px solid var(--line2)}
+.legend-box .lb-head span{color:var(--muted);font-weight:400}
+.legend-box.collapsed .lb-head{border-bottom:0}
+.legend-box.collapsed .lb-body{display:none}
+.legend-box .lb-body{max-height:46vh;overflow:auto;padding:4px 0}
+.legend-box label{display:flex;gap:8px;align-items:center;padding:3px 10px;cursor:pointer}
+.legend-box label:hover{background:var(--soft)}
+.legend-box label input{margin:0}
+.legend-box .nm{flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.legend-box .ct{color:var(--muted);font-variant-numeric:tabular-nums}
+.sw{flex:0 0 16px;height:12px;display:inline-block;position:relative}
+.sw.line::after{content:"";position:absolute;left:0;right:0;top:5px;border-top:3px solid var(--c)}
+.sw.polygon{border:2px solid var(--c);background:color-mix(in srgb,var(--c) 35%,transparent)}
+.sw.point::after{content:"";position:absolute;left:3px;top:1px;width:10px;height:10px;border-radius:50%;background:var(--c);border:1px solid rgba(0,0,0,.6);box-sizing:border-box}
+.leaflet-tooltip.lbl{background:none;border:0;box-shadow:none;padding:0;font-weight:600;font-size:12px;color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 0 3px #000}
+.leaflet-tooltip.lbl::before{display:none}
+.map.light-base .leaflet-tooltip.lbl{color:#1f2328;text-shadow:0 0 2px #fff,0 0 2px #fff,0 0 3px #fff}
+.leaflet-popup-content-wrapper{border-radius:var(--r);box-shadow:0 2px 10px rgba(0,0,0,.3)}
+.leaflet-popup-content{margin:0;min-width:220px}
+.attr-h{padding:8px 12px;border-bottom:1px solid var(--line2)}
+.attr-h b{display:block;font-size:13px}
+.attr-h span{color:var(--muted);font-size:11px}
+.attr{max-height:260px;overflow:auto;padding:4px 0}
+.attr table{font-size:12px}
+.attr td{padding:3px 12px;border:0;vertical-align:top}
+.attr td:first-child{color:var(--muted);white-space:nowrap}
+.attr td:last-child{font-variant-numeric:tabular-nums;word-break:break-word}
+.zone-pin span{position:absolute;transform:translate(-50%,calc(-100% - 7px));background:#fff;border:1px solid #1f2328;border-radius:3px;padding:2px 7px;font:600 12px "Segoe UI",system-ui,sans-serif;white-space:nowrap;box-shadow:0 1px 4px rgba(0,0,0,.35);cursor:pointer}
+.zone-pin span::after{content:"";position:absolute;left:50%;bottom:-7px;margin-left:-6px;border:6px solid transparent;border-top-color:#1f2328;border-bottom:0}
+.zone-pin span:hover{background:var(--acc);color:#fff;border-color:var(--acc)}
+
+/* ---------- controls */
+label.f{display:block;font-size:12px;font-weight:600;color:#424a53;margin:10px 0 4px}
+input[type=text],input[type=number],select,textarea{width:100%;height:30px;padding:4px 8px;border:1px solid var(--line);border-radius:var(--r);font:inherit;background:#fff;color:var(--ink)}
+textarea{height:auto;min-height:90px;font-family:ui-monospace,Consolas,monospace;font-size:12px}
+input:focus,select:focus,textarea:focus{outline:none;border-color:var(--acc);box-shadow:0 0 0 2px rgba(26,115,232,.2)}
+input[type=range]{width:100%;accent-color:var(--acc)}
+input[type=color]{width:30px;height:30px;border:1px solid var(--line);border-radius:var(--r);padding:2px;background:#fff;cursor:pointer;flex:0 0 30px}
+.row{display:flex;gap:8px;align-items:center}.row>*{flex:1}
+.check{display:flex;gap:8px;align-items:center;margin-top:8px;cursor:pointer}
+.check input{width:14px;height:14px;accent-color:var(--acc);flex:0 0 14px;margin:0}
+.btn{all:unset;box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;gap:6px;height:30px;padding:0 12px;border-radius:var(--r);font-weight:600;cursor:pointer;background:var(--acc);color:#fff;border:1px solid var(--acc);text-align:center;white-space:nowrap}
+.btn:hover{background:var(--acc-d);border-color:var(--acc-d)}
+.btn.block{width:100%;margin-top:12px}
+.btn.sec{background:#fff;color:var(--ink);border-color:var(--line)}
+.btn.sec:hover{background:var(--soft);border-color:#afb8c1}
+.btn.sm{height:28px;padding:0 10px;font-size:12px}
+.btn[disabled]{opacity:.55;pointer-events:none}
+.spin{width:13px;height:13px;border:2px solid rgba(255,255,255,.45);border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;display:inline-block;flex-shrink:0}
+.btn.sec .spin,.status .spin{border-color:rgba(26,115,232,.25);border-top-color:var(--acc)}
+@keyframes sp{to{transform:rotate(360deg)}}
+.toolbar{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+.drop{display:flex;gap:10px;align-items:center;border:1px dashed #afb8c1;border-radius:var(--r);padding:10px 12px;cursor:pointer;background:var(--soft);color:var(--muted);transition:border-color .15s,background .15s}
+.drop:hover,.drop.over{border-color:var(--acc);background:var(--acc-bg)}
+.drop svg{width:22px;height:22px;flex-shrink:0;color:#8c959f}
+.drop b{display:block;color:var(--ink);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.drop div{min-width:0;font-size:12px}
+.drop.full{border-style:solid;border-color:var(--line);background:#fff}
+.drop.full svg{color:var(--acc)}
+.chips{display:flex;flex-wrap:wrap;gap:4px;margin-top:6px}
+.chip{padding:1px 7px;border-radius:3px;font-size:12px;border:1px solid var(--line);background:#fff;cursor:pointer;user-select:none;display:inline-flex;gap:5px;align-items:center;line-height:18px}
+.chip.on{background:var(--acc-bg);border-color:var(--acc-line);color:var(--acc-d)}
+.chip .dot{width:8px;height:8px;border-radius:2px}
+.chip.bad{background:var(--err-bg);border-color:#ffcecb;color:var(--err);text-decoration:line-through}
+.muted{font-size:12px;color:var(--muted)}
+.tag{display:inline-block;padding:0 6px;border-radius:3px;background:var(--soft);border:1px solid var(--line2);color:#424a53;font-size:11.5px;font-family:ui-monospace,Consolas,monospace}
+code{font-family:ui-monospace,Consolas,monospace;font-size:12px;background:var(--soft);padding:0 4px;border-radius:3px}
+a{color:var(--acc)}
+
+/* ---------- feedback */
+.status{display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-left:3px solid var(--line);background:var(--soft);margin-top:10px;border-radius:0 var(--r) var(--r) 0}
+.status>div{min-width:0;flex:1}
+.status.ok{border-color:var(--ok);background:var(--ok-bg)}
+.status.warn{border-color:#d29922;background:var(--warn-bg)}
+.status.ask{border-color:var(--acc);background:var(--acc-bg)}
+.status.busy{color:var(--muted)}
+.status details{margin-top:6px}
+.status summary{cursor:pointer;font-size:12px;color:var(--muted)}
+.steps{list-style:none;margin:6px 0 0;padding:0;font-size:12px}
+.steps li{display:flex;gap:6px;padding:3px 0;border-top:1px solid rgba(0,0,0,.06)}
+.steps .i{flex:0 0 14px;text-align:center;font-weight:700}
+.steps .y{color:var(--ok)}.steps .n{color:#afb8c1}
+.steps small{display:block;color:var(--muted)}
+.result{display:none;margin-top:10px;gap:8px;align-items:center;border:1px solid var(--line);border-radius:var(--r);padding:6px 6px 6px 10px;background:#fff}
+.result.show{display:flex}
+.result .fname{flex:1;min-width:0;display:flex;gap:8px;align-items:center}
+.result .fname b{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.result .fname svg{color:var(--acc)}
+.log{margin-top:10px;font-size:12px;display:flex;flex-direction:column;gap:4px}
+.log div{padding:6px 10px;border-left:3px solid var(--line);background:var(--soft)}
+.log .err{border-color:var(--err);background:var(--err-bg);color:var(--err)}
+.log .ok{border-color:var(--ok);background:var(--ok-bg);color:var(--ok)}
+.toast{position:fixed;right:16px;bottom:16px;background:var(--bar);color:#fff;padding:9px 14px;border-radius:var(--r);box-shadow:0 4px 16px rgba(0,0,0,.25);transform:translateY(120px);transition:transform .25s;max-width:440px;z-index:9999;font-size:13px}
+.toast.show{transform:none}.toast.err{background:#a40e26}
+.overlay{position:fixed;inset:0;background:rgba(31,35,40,.55);z-index:9998;display:none;place-items:center;color:#fff;font-size:18px;font-weight:600}
 .overlay.show{display:grid}
-.overlay div{border:3px dashed #fff;border-radius:24px;padding:60px 80px;text-align:center}
-.overlay small{display:block;font-size:14px;font-weight:400;opacity:.8;margin-top:8px}
+.overlay div{border:2px dashed #fff;border-radius:8px;padding:44px 64px;text-align:center}
+.overlay small{display:block;font-size:13px;font-weight:400;opacity:.85;margin-top:6px}
 .ac{position:relative}
-.ac-list{position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid var(--line);border-radius:10px;box-shadow:var(--sh);z-index:1000;margin-top:4px;display:none;max-height:260px;overflow:auto}
+.ac-list{position:absolute;left:0;right:0;top:100%;background:#fff;border:1px solid var(--line);border-radius:var(--r);box-shadow:0 4px 12px rgba(0,0,0,.15);z-index:1000;margin-top:2px;display:none;max-height:240px;overflow:auto}
 .ac-list.show{display:block}
-.ac-list div{padding:9px 12px;cursor:pointer;font-size:13.5px;border-bottom:1px solid var(--line)}
-.ac-list div:hover{background:#f4f3ff}
-canvas#legend-canvas{max-width:100%;border:1px solid var(--line);border-radius:10px;margin-top:10px;background:#fff}
-.stat{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
-.stat div{flex:1;min-width:120px;background:#f3f5fa;border-radius:10px;padding:10px 12px}
-.stat b{display:block;font-size:18px}
-.stat span{font-size:12px;color:var(--muted)}
+.ac-list div{padding:6px 10px;cursor:pointer;font-size:12px;border-bottom:1px solid var(--line2)}
+.ac-list div:hover{background:var(--acc-bg)}
+
+/* ---------- tables, stats */
+table{width:100%;border-collapse:collapse;font-size:12px}
+th{text-align:left;color:var(--muted);font-weight:600;font-size:11px;text-transform:uppercase;letter-spacing:.04em;background:var(--soft)}
+th,td{padding:5px 8px;border-bottom:1px solid var(--line2)}
+.num{text-align:right;font-variant-numeric:tabular-nums}
+.stat{display:grid;grid-template-columns:repeat(3,1fr);gap:1px;margin-top:10px;background:var(--line2);border:1px solid var(--line2);border-radius:var(--r);overflow:hidden}
+.stat div{background:#fff;padding:6px 8px}
+.stat b{display:block;font-size:13px;font-variant-numeric:tabular-nums}
+.stat span{font-size:11px;color:var(--muted)}
+
+/* ---------- CAD adjust */
+.adjust{margin-top:10px;padding:10px 12px;border:1px solid var(--line);background:var(--soft);border-radius:var(--r);display:none}
+.adjust.show{display:block}
+.adjust>b{font-size:12px}
+.pad{display:grid;grid-template-columns:repeat(3,28px);gap:2px;justify-content:start;flex:0 0 auto!important}
+.pad button{all:unset;height:28px;border:1px solid var(--line);border-radius:var(--r);background:#fff;display:grid;place-items:center;cursor:pointer;color:var(--ink)}
+.pad button:hover{border-color:var(--acc);color:var(--acc)}
+.pad svg{width:14px;height:14px}
+
+/* ---------- editor / mapper lists */
+.group{padding:8px 0;border-bottom:1px solid var(--line2)}
+.group:last-child{border-bottom:0}
+.group.hidden-g{opacity:.5}
+.group-top{display:flex;gap:6px;align-items:center}
+.group-top input[type=text]{font-weight:600}
+.group .mini{display:grid;grid-template-columns:1fr 1fr;gap:4px 8px;margin-top:6px}
+.group .mini label{font-size:11px;color:var(--muted);display:block}
+.group .mini select{height:26px;font-size:12px}
+canvas#legend-canvas{max-width:100%;border:1px solid var(--line);border-radius:var(--r);margin-top:8px;background:#fff}
+.rule{border:1px solid var(--line);border-left:3px solid var(--acc);border-radius:var(--r);padding:8px 10px;margin-bottom:8px;background:#fff}
+.rule-top{display:flex;gap:6px;align-items:center}
+.rule-top input[type=text]{font-weight:600}
+.cond{display:grid;grid-template-columns:1fr 1fr 1fr 22px;gap:4px;margin-top:4px}
+.cond select,.cond input{height:28px;font-size:12px}
+.x{all:unset;cursor:pointer;color:#8c959f;display:grid;place-items:center;border-radius:3px;min-width:22px;min-height:22px}
+.x:hover{background:var(--err-bg);color:var(--err)}
+.radio{display:flex;gap:8px;margin-top:4px}
+.radio label{flex:1;border:1px solid var(--line);border-radius:var(--r);padding:8px 10px;cursor:pointer}
+.radio input{accent-color:var(--acc);margin:0 6px 0 0}
+.radio label:has(input:checked){border-color:var(--acc);background:var(--acc-bg)}
+
+@media(max-width:1000px){
+  body{overflow:auto}
+  .appbar{gap:8px}.brand span{display:none}
+  nav button{padding:0 8px}
+  .screen.split.active{display:block;overflow:auto}
+  .panel{border-right:0;overflow:visible}
+  .map{height:60vh}
+  .cols{grid-template-columns:1fr}
+}
 </style>
 </head>
 <body>
-<aside>
-  <div class="logo"><i>◆</i><b>Projetista</b></div>
+<header class="appbar">
+  <div class="brand"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 7l6-3 6 3 6-3v13l-6 3-6-3-6 3z"/><path d="M9 4v13M15 7v13"/></svg><span>Projetista</span></div>
   <nav>
-    <button data-t="cad" class="active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s-7-6.2-7-11a7 7 0 1 1 14 0c0 4.8-7 11-7 11z"/><circle cx="12" cy="10" r="2.5"/></svg><span data-i18n="nav.cad">CAD → KMZ</span></button>
-    <button data-t="edit"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 6l6-3 6 3 6-3v15l-6 3-6-3-6 3z"/><path d="M9 3v15M15 6v15"/></svg><span data-i18n="nav.edit">KMZ Editor & Viewer</span></button>
-    <button data-t="map"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 5h18M6 12h12M10 19h4"/></svg><span data-i18n="nav.map">Rules Mapper</span></button>
-    <button data-t="ppt"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg><span data-i18n="nav.ppt">Presentations</span></button>
-    <button data-t="tools"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3 18l3 3 6.3-6.3a4 4 0 0 0 5.4-5.4l-2.5 2.5-2.4-.6-.6-2.4z"/></svg><span data-i18n="nav.tools">Tools</span></button>
+    <button data-t="cad" class="active"><span data-i18n="nav.cad">CAD → KMZ</span></button>
+    <button data-t="edit"><span data-i18n="nav.edit">KMZ Editor & Viewer</span></button>
+    <button data-t="map"><span data-i18n="nav.map">Rules Mapper</span></button>
+    <button data-t="ppt"><span data-i18n="nav.ppt">Presentations</span></button>
+    <button data-t="tools"><span data-i18n="nav.tools">Tools</span></button>
   </nav>
-  <div class="side-foot">
+  <div class="bar-right">
+    <div id="cad-conv"></div>
+    <span class="iconbtn" data-i18n-title="side.privacy" title="Everything runs on your computer. Only address searches and map tiles use the internet."><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="9"/><path d="M12 11v6M12 7.5v.5"/></svg></span>
     <div class="lang"><button data-lang="en">EN</button><button data-lang="pt">PT-BR</button></div>
-    <small data-i18n="side.privacy">Everything runs on your computer. Only address searches and map tiles use the internet.</small>
-    <button class="quit" id="quit" data-i18n="side.quit">⏻ Quit Projetista</button>
+    <button class="iconbtn quit" id="quit" data-i18n-title="side.quit" title="Quit Projetista"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v9"/><path d="M6.3 6.3a8 8 0 1 0 11.4 0"/></svg></button>
   </div>
-</aside>
+</header>
 
 <main>
 <!-- ================= CAD → KMZ ================= -->
-<section class="screen active" id="cad">
-  <h1 data-i18n="cad.title">CAD → KMZ</h1>
-  <p class="sub" data-i18n="cad.sub">Drop a DWG or DXF. Projetista finds where it belongs on its own — from the drawing's geolocation, coordinate labels, title block, address or your recent projects — and only asks you when nothing else works.</p>
-  <div class="grid">
-    <div class="card sticky">
+<section class="screen split active" id="cad">
+  <div class="panel">
+    <div class="panel-head">
+      <h1 data-i18n="cad.title">CAD → KMZ</h1>
+      <p data-i18n="cad.sub">Open a DWG or DXF. It is placed on the map automatically; you are asked only when nothing in the drawing tells where it is.</p>
+    </div>
+    <div class="sec">
       <div class="drop" data-accept=".dwg,.dxf" id="cad-drop"></div>
-      <div id="cad-conv" class="muted" style="margin-top:8px"></div>
       <div id="cad-status"></div>
       <div id="cad-ask" style="display:none">
         <label class="f" data-i18n="cad.where">Where is this project?</label>
         <div class="ac"><input type="text" id="cad-address" data-i18n-ph="cad.address_ph" placeholder="Street, number, city"><div class="ac-list" id="cad-ac"></div></div>
-        <p class="muted" data-i18n="cad.or_click">…or click the spot on the map. Purple markers show where the drawing would land in each UTM zone — click the right one.</p>
+        <p class="muted" data-i18n="cad.or_click">…or click the spot on the map. The markers show where the drawing would land in each UTM zone; click the right one.</p>
       </div>
       <div class="result" id="cad-res"></div>
-      <div class="toolbar" id="cad-actions" style="display:none;margin-top:14px">
-        <button class="btn sec sm" id="cad-adjust-btn" data-i18n="cad.adjust">✥ Adjust position</button>
+      <div class="toolbar" id="cad-actions" style="display:none;margin-top:10px">
+        <button class="btn sec sm" id="cad-adjust-btn"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 2v20M2 12h20M12 2l-3 3M12 2l3 3M12 22l-3-3M12 22l3-3M2 12l3-3M2 12l3 3M22 12l-3-3M22 12l-3 3"/></svg><span data-i18n="cad.adjust">Adjust position</span></button>
         <button class="btn sec sm" id="cad-wrong" data-i18n="cad.wrong">Wrong place?</button>
       </div>
       <div class="adjust" id="cad-adjust">
         <b data-i18n="adj.title">Adjust position</b>
-        <p class="muted" style="margin:4px 0 10px" data-i18n="adj.help">Drag the drawing on the map, use the arrows, or match points.</p>
-        <div class="row" style="align-items:flex-start">
+        <p class="muted" style="margin:2px 0 8px" data-i18n="adj.help">Drag the drawing on the map, use the arrows, or match points.</p>
+        <div class="row" style="align-items:flex-end">
           <div class="pad">
-            <span></span><button data-nudge="0,1">↑</button><span></span>
-            <button data-nudge="-1,0">←</button><button data-nudge="0,0" title="reset">·</button><button data-nudge="1,0">→</button>
-            <span></span><button data-nudge="0,-1">↓</button><span></span>
+            <span></span><button data-nudge="0,1" title="N"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 15l6-6 6 6"/></svg></button><span></span>
+            <button data-nudge="-1,0" title="W"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M15 6l-6 6 6 6"/></svg></button><button data-nudge="0,0" title="0"><svg viewBox="0 0 24 24" fill="currentColor"><circle cx="12" cy="12" r="2.5"/></svg></button><button data-nudge="1,0" title="E"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M9 6l6 6-6 6"/></svg></button>
+            <span></span><button data-nudge="0,-1" title="S"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2"><path d="M6 9l6 6 6-6"/></svg></button><span></span>
           </div>
           <div>
             <label class="f" style="margin-top:0" data-i18n="adj.step">Step</label>
@@ -206,201 +298,223 @@ canvas#legend-canvas{max-width:100%;border:1px solid var(--line);border-radius:1
         <div class="row"><input type="range" id="adj-rot" min="-180" max="180" step="0.1" value="0" style="flex:3"><input type="number" id="adj-rot-n" step="0.1" value="0"></div>
         <label class="f" data-i18n="adj.scale">Scale</label>
         <input type="number" id="adj-scale" step="0.001" value="1" min="0.0001">
-        <div id="adj-shift" class="muted" style="margin-top:8px"></div>
-        <div class="toolbar" style="margin-top:12px">
-          <button class="btn sec sm" id="adj-match" data-i18n="adj.match">⌖ Match points</button>
+        <div id="adj-shift" class="muted" style="margin-top:6px"></div>
+        <div class="toolbar" style="margin-top:8px">
+          <button class="btn sec sm" id="adj-match"><svg class="i" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="7"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg><span data-i18n="adj.match">Match points</span></button>
           <button class="btn sec sm" id="adj-reset" data-i18n="adj.reset">Reset</button>
         </div>
-        <div id="adj-match-info" class="muted"></div>
-        <button class="btn green block" id="adj-apply" data-i18n="adj.apply">Apply & download KMZ</button>
+        <div id="adj-match-info" class="muted" style="margin-top:4px"></div>
+        <button class="btn block" id="adj-apply" data-i18n="adj.apply">Apply & download KMZ</button>
       </div>
-      <details>
-        <summary data-i18n="cad.options">Options</summary>
-        <div id="cad-layers-box" style="display:none">
-          <label class="f"><span data-i18n="cad.layers">Layers</span> <span class="muted" data-i18n="cad.layers_hint">(click to include/exclude)</span></label>
-          <div class="chips" id="cad-layers"></div>
-        </div>
-        <label class="f" data-i18n="cad.datum">Datum of the drawing</label>
-        <select id="cad-datum">
-          <option value="" data-i18n="cad.datum_auto">Automatic (detect from the drawing)</option>
-          <option value="sirgas2000">SIRGAS 2000 / WGS84</option>
-          <option value="sad69">SAD69</option>
-          <option value="corregoalegre">Córrego Alegre</option>
-        </select>
-        <div class="row">
-          <div><label class="f" data-i18n="cad.zone">UTM zone</label><input type="number" id="cad-zone" data-i18n-ph="common.auto" placeholder="auto" min="1" max="60"></div>
-          <div><label class="f" data-i18n="cad.hemisphere">Hemisphere</label><select id="cad-hem"><option value="" data-i18n="common.auto">auto</option><option value="S" data-i18n="cad.south">South</option><option value="N" data-i18n="cad.north">North</option></select></div>
-        </div>
-        <label class="check"><input type="checkbox" id="cad-local"> <span data-i18n="cad.local">Local coordinates (centre on the address)</span></label>
-        <label class="check"><input type="checkbox" id="cad-skiptx"> <span data-i18n="cad.skip_texts">Do not export texts</span></label>
-        <label class="check"><input type="checkbox" id="cad-online" checked> <span data-i18n="cad.online">Search addresses found in the drawing online</span></label>
-        <button class="btn sec block" id="cad-rerun" data-i18n="cad.rerun">Locate again with these options</button>
-      </details>
     </div>
-    <div>
-      <div class="card" style="padding:10px"><div class="map" id="cad-map"><div class="empty" data-i18n="cad.map_empty">The preview appears here. Check that the drawing sits in the right place before sending it.</div></div></div>
-    </div>
+    <details class="sec">
+      <summary data-i18n="cad.options">Options</summary>
+      <div id="cad-layers-box" style="display:none">
+        <label class="f" style="margin-top:0"><span data-i18n="cad.layers">Layers</span> <span class="muted" style="font-weight:400" data-i18n="cad.layers_hint">(click to include/exclude)</span></label>
+        <div class="chips" id="cad-layers"></div>
+      </div>
+      <label class="f" data-i18n="cad.datum">Datum of the drawing</label>
+      <select id="cad-datum">
+        <option value="" data-i18n="cad.datum_auto">Automatic (detect from the drawing)</option>
+        <option value="sirgas2000">SIRGAS 2000 / WGS84</option>
+        <option value="sad69">SAD69</option>
+        <option value="corregoalegre">Córrego Alegre</option>
+      </select>
+      <div class="row">
+        <div><label class="f" data-i18n="cad.zone">UTM zone</label><input type="number" id="cad-zone" data-i18n-ph="common.auto" placeholder="auto" min="1" max="60"></div>
+        <div><label class="f" data-i18n="cad.hemisphere">Hemisphere</label><select id="cad-hem"><option value="" data-i18n="common.auto">auto</option><option value="S" data-i18n="cad.south">South</option><option value="N" data-i18n="cad.north">North</option></select></div>
+      </div>
+      <label class="check"><input type="checkbox" id="cad-local"> <span data-i18n="cad.local">Local coordinates (centre on the address)</span></label>
+      <label class="check"><input type="checkbox" id="cad-skiptx"> <span data-i18n="cad.skip_texts">Do not export texts</span></label>
+      <label class="check"><input type="checkbox" id="cad-online" checked> <span data-i18n="cad.online">Search addresses found in the drawing online</span></label>
+      <button class="btn sec block" id="cad-rerun" data-i18n="cad.rerun">Locate again with these options</button>
+    </details>
   </div>
+  <div class="map" id="cad-map"><div class="map-empty" data-i18n="cad.map_empty">Open a drawing to see it here. Check that it sits in the right place before sending it.</div></div>
 </section>
 
 <!-- ================= KMZ EDITOR ================= -->
-<section class="screen" id="edit">
-  <h1 data-i18n="edit.title">KMZ Editor & Viewer</h1>
-  <p class="sub" data-i18n="edit.sub">Open any KMZ to view it, then recolour, rename and hide folders, choose labels, add a legend and simplify heavy geometry to shrink the file.</p>
-  <div class="grid">
-    <div class="card">
+<section class="screen split" id="edit">
+  <div class="panel">
+    <div class="panel-head">
+      <h1 data-i18n="edit.title">KMZ Editor & Viewer</h1>
+      <p data-i18n="edit.sub">View any KMZ, then recolour, rename and hide folders, choose labels, add a legend and simplify heavy geometry.</p>
+    </div>
+    <div class="sec">
       <div class="drop" data-accept=".kmz,.kml" id="edit-drop"></div>
-      <div id="edit-info" class="muted" style="margin-top:10px"></div>
-      <div id="edit-panel" style="display:none">
-        <label class="f" data-i18n="edit.doc_name">Document name</label>
+      <div id="edit-info" class="muted" style="margin-top:8px"></div>
+    </div>
+    <div id="edit-panel" style="display:none">
+      <div class="sec">
+        <label class="f" style="margin-top:0" data-i18n="edit.doc_name">Document name</label>
         <input type="text" id="edit-name">
-        <h3 style="margin-top:20px" data-i18n="edit.folders">Folders (legend entries)</h3>
+      </div>
+      <div class="sec">
+        <div class="sec-title" data-i18n="edit.folders">Folders (legend entries)</div>
         <div id="edit-groups"></div>
-        <details open>
-          <summary data-i18n="edit.legend">Legend image</summary>
-          <label class="check"><input type="checkbox" id="lg-on"> <span data-i18n="edit.legend_on">Add a legend to the KMZ (shows on screen in Google Earth)</span></label>
-          <div class="row"><div><label class="f" data-i18n="edit.legend_title">Title</label><input type="text" id="lg-title" value="Legend"></div>
-          <div><label class="f" data-i18n="edit.legend_pos">Position</label><select id="lg-pos"><option value="top-right" data-i18n="pos.tr">Top right</option><option value="top-left" data-i18n="pos.tl">Top left</option><option value="bottom-right" data-i18n="pos.br">Bottom right</option><option value="bottom-left" data-i18n="pos.bl">Bottom left</option></select></div></div>
-          <canvas id="legend-canvas" width="10" height="10"></canvas>
-        </details>
-        <details>
-          <summary data-i18n="edit.simplify">Simplify & clean up</summary>
-          <label class="f"><span data-i18n="edit.tolerance">Simplify lines and areas (tolerance)</span> <span id="simp-v" class="muted">0 m</span></label>
-          <input type="range" id="simp" min="0" max="20" step="0.5" value="0">
-          <label class="f" data-i18n="edit.decimals">Coordinate precision</label>
-          <select id="decimals"><option value="5">5 decimals (~1 m)</option><option value="6">6 decimals (~10 cm)</option><option value="7" selected>7 decimals (~1 cm)</option><option value="8">8 decimals</option></select>
-          <label class="f" data-i18n="edit.drop_fields">Remove fields</label>
-          <div class="chips" id="edit-fields"></div>
-          <label class="check"><input type="checkbox" id="drop-desc"> <span data-i18n="edit.drop_desc">Remove descriptions (balloons)</span></label>
-        </details>
-        <button class="btn sec block" id="edit-preview" data-i18n="edit.preview">Preview result</button>
-        <button class="btn block" id="edit-go" data-i18n="edit.download">Save edited KMZ</button>
+      </div>
+      <details class="sec" open>
+        <summary data-i18n="edit.legend">Legend image</summary>
+        <label class="check" style="margin-top:0"><input type="checkbox" id="lg-on"> <span data-i18n="edit.legend_on">Add a legend to the KMZ (shows on screen in Google Earth)</span></label>
+        <div class="row"><div><label class="f" data-i18n="edit.legend_title">Title</label><input type="text" id="lg-title" value="Legend"></div>
+        <div><label class="f" data-i18n="edit.legend_pos">Position</label><select id="lg-pos"><option value="top-right" data-i18n="pos.tr">Top right</option><option value="top-left" data-i18n="pos.tl">Top left</option><option value="bottom-right" data-i18n="pos.br">Bottom right</option><option value="bottom-left" data-i18n="pos.bl">Bottom left</option></select></div></div>
+        <canvas id="legend-canvas" width="10" height="10"></canvas>
+      </details>
+      <details class="sec">
+        <summary data-i18n="edit.simplify">Simplify & clean up</summary>
+        <label class="f" style="margin-top:0"><span data-i18n="edit.tolerance">Simplify lines and areas (tolerance)</span> <span id="simp-v" class="muted">0 m</span></label>
+        <input type="range" id="simp" min="0" max="20" step="0.5" value="0">
+        <label class="f" data-i18n="edit.decimals">Coordinate precision</label>
+        <select id="decimals"><option value="5">5 decimals (~1 m)</option><option value="6">6 decimals (~10 cm)</option><option value="7" selected>7 decimals (~1 cm)</option><option value="8">8 decimals</option></select>
+        <label class="f" data-i18n="edit.drop_fields">Remove fields</label>
+        <div class="chips" id="edit-fields"></div>
+        <label class="check"><input type="checkbox" id="drop-desc"> <span data-i18n="edit.drop_desc">Remove descriptions (balloons)</span></label>
+      </details>
+      <div class="sec">
+        <div class="row">
+          <button class="btn sec" id="edit-preview" data-i18n="edit.preview">Preview result</button>
+          <button class="btn" id="edit-go" data-i18n="edit.download">Save edited KMZ</button>
+        </div>
         <div id="edit-stats"></div>
         <div class="result" id="edit-res"></div>
       </div>
     </div>
-    <div class="card sticky" style="padding:10px"><div class="map" id="edit-map"><div class="empty" data-i18n="edit.map_empty">Open a KMZ to see it here.</div></div></div>
   </div>
+  <div class="map" id="edit-map"><div class="map-empty" data-i18n="edit.map_empty">Open a KMZ to see it here.</div></div>
 </section>
 
 <!-- ================= RULES MAPPER ================= -->
-<section class="screen" id="map">
-  <h1 data-i18n="map.title">Rules Mapper</h1>
-  <p class="sub" data-i18n="map.sub">Sort and colour KMZ items with rules such as "layer is POLES and state is in bad, critical".</p>
-  <div class="grid">
-    <div class="card">
+<section class="screen split" id="map">
+  <div class="panel">
+    <div class="panel-head">
+      <h1 data-i18n="map.title">Rules Mapper</h1>
+      <p data-i18n="map.sub">Sort and colour KMZ items with rules such as "layer is POLES and state is in bad, critical".</p>
+    </div>
+    <div class="sec">
       <div class="drop" data-accept=".kmz,.kml" id="map-drop"></div>
-      <div id="map-info" class="muted" style="margin-top:10px"></div>
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-top:18px">
-        <h3 style="margin:0" data-i18n="map.rules">Rules</h3>
-        <div style="display:flex;gap:6px">
+      <div id="map-info" class="muted" style="margin-top:8px"></div>
+    </div>
+    <div class="sec">
+      <div style="display:flex;justify-content:space-between;align-items:center">
+        <div class="sec-title" style="margin:0" data-i18n="map.rules">Rules</div>
+        <div class="toolbar">
           <button class="btn sec sm" id="map-open" data-i18n="map.open">Open rules</button>
           <button class="btn sec sm" id="map-save" data-i18n="map.save">Save rules</button>
         </div>
       </div>
-      <p class="muted" style="margin:4px 0 12px" data-i18n="map.hint">Rules on top win. Use _table, _folder and _name to filter by table, folder or name.</p>
+      <p class="muted" style="margin:6px 0 10px" data-i18n="map.hint">Rules on top win. Use _table, _folder and _name to filter by table, folder or name.</p>
       <div id="rules"></div>
-      <button class="btn sec block" style="margin-top:4px" id="map-new" data-i18n="map.new">+ New rule</button>
-      <label class="check"><input type="checkbox" id="map-first" checked> <span data-i18n="map.first">Each item goes only into the first matching rule</span></label>
+      <button class="btn sec sm" style="width:100%" id="map-new" data-i18n="map.new">+ New rule</button>
+    </div>
+    <div class="sec">
+      <label class="check" style="margin-top:0"><input type="checkbox" id="map-first" checked> <span data-i18n="map.first">Each item goes only into the first matching rule</span></label>
       <label class="check"><input type="checkbox" id="map-rest" checked> <span data-i18n="map.rest">Keep unmatched items in an "Unmatched" folder</span></label>
       <button class="btn block" id="map-go" data-i18n="map.apply">Apply rules</button>
       <div class="result" id="map-res"></div>
-      <div id="map-table" style="margin-top:14px"></div>
+      <div id="map-table" style="margin-top:10px"></div>
     </div>
-    <div class="card sticky" style="padding:10px"><div class="map" id="map-map"><div class="empty" data-i18n="map.map_empty">Open a KMZ, create rules and see the coloured result here.</div></div></div>
   </div>
+  <div class="map" id="map-map"><div class="map-empty" data-i18n="map.map_empty">Open a KMZ, create rules and see the coloured result here.</div></div>
 </section>
 
 <!-- ================= PRESENTATIONS ================= -->
-<section class="screen" id="ppt">
-  <h1 data-i18n="ppt.title">Presentations</h1>
-  <p class="sub" data-i18n-html="ppt.sub">Write <span class="tag">{{field}}</span> in a PowerPoint template and fill it from a spreadsheet (Excel CSV) or JSON.</p>
-  <div class="grid2">
-    <div class="card">
-      <h3 data-i18n="ppt.s1">1. PowerPoint template</h3>
-      <div class="drop" data-accept=".pptx" id="ppt-template"></div>
-      <div id="ppt-ph"></div>
-      <h3 style="margin-top:22px" data-i18n="ppt.s2">2. Data</h3>
-      <div class="drop" data-accept=".csv,.json,.txt" id="ppt-data"></div>
-      <div id="ppt-cols"></div>
+<section class="screen page" id="ppt">
+  <div class="page-inner">
+    <div class="page-head">
+      <h1 data-i18n="ppt.title">Presentations</h1>
+      <p data-i18n-html="ppt.sub">Write <span class="tag">{{field}}</span> in a PowerPoint template and fill it from a spreadsheet (Excel CSV) or JSON.</p>
     </div>
-    <div class="card">
-      <h3 data-i18n="ppt.s3">3. How to build</h3>
-      <div class="radio">
-        <label><input type="radio" name="ppt-mode" value="many" checked><b data-i18n="ppt.many">One file per row</b><br><span class="muted" data-i18n="ppt.many_ex">e.g. one proposal per client</span></label>
-        <label><input type="radio" name="ppt-mode" value="rep"><b data-i18n="ppt.rep">One file, repeated slide</b><br><span class="muted" data-i18n="ppt.rep_ex">e.g. one slide per pole</span></label>
+    <div class="cols">
+      <div class="card">
+        <h3 data-i18n="ppt.s1">1. PowerPoint template</h3>
+        <div class="drop" data-accept=".pptx" id="ppt-template"></div>
+        <div id="ppt-ph"></div>
+        <h3 style="margin-top:18px" data-i18n="ppt.s2">2. Data</h3>
+        <div class="drop" data-accept=".csv,.json,.txt" id="ppt-data"></div>
+        <div id="ppt-cols"></div>
       </div>
-      <div id="ppt-op-many">
-        <label class="f" data-i18n="ppt.names">File names</label>
-        <input type="text" id="ppt-name" value="presentation_{{_n}}.pptx">
-        <p class="muted" data-i18n-html="ppt.names_hint">Use spreadsheet columns, e.g. <code>Proposal_{{client}}.pptx</code></p>
+      <div class="card">
+        <h3 data-i18n="ppt.s3">3. How to build</h3>
+        <div class="radio">
+          <label><input type="radio" name="ppt-mode" value="many" checked><b data-i18n="ppt.many">One file per row</b><br><span class="muted" data-i18n="ppt.many_ex">e.g. one proposal per client</span></label>
+          <label><input type="radio" name="ppt-mode" value="rep"><b data-i18n="ppt.rep">One file, repeated slide</b><br><span class="muted" data-i18n="ppt.rep_ex">e.g. one slide per pole</span></label>
+        </div>
+        <div id="ppt-op-many">
+          <label class="f" data-i18n="ppt.names">File names</label>
+          <input type="text" id="ppt-name" value="presentation_{{_n}}.pptx">
+          <p class="muted" data-i18n-html="ppt.names_hint">Use spreadsheet columns, e.g. <code>Proposal_{{client}}.pptx</code></p>
+        </div>
+        <div id="ppt-op-rep" style="display:none">
+          <label class="f" data-i18n="ppt.which">Slide to repeat</label>
+          <select id="ppt-slide"><option value="1">1</option></select>
+          <p class="muted" data-i18n-html="ppt.rep_hint">Other slides (cover, closing) use the first row and <span class="tag">{{total_items}}</span>.</p>
+        </div>
+        <button class="btn block" id="ppt-go" data-i18n="ppt.go">Build presentations</button>
+        <div class="log" id="ppt-log"></div>
+        <div class="result" id="ppt-res"></div>
       </div>
-      <div id="ppt-op-rep" style="display:none">
-        <label class="f" data-i18n="ppt.which">Slide to repeat</label>
-        <select id="ppt-slide"><option value="1">1</option></select>
-        <p class="muted" data-i18n-html="ppt.rep_hint">Other slides (cover, closing) use the first row and <span class="tag">{{total_items}}</span>.</p>
-      </div>
-      <button class="btn block" id="ppt-go" data-i18n="ppt.go">Build presentations</button>
-      <div class="log" id="ppt-log"></div>
-      <div class="result" id="ppt-res"></div>
     </div>
   </div>
 </section>
 
 <!-- ================= TOOLS ================= -->
-<section class="screen" id="tools">
-  <h1 data-i18n="tools.title">Tools</h1>
-  <p class="sub" data-i18n="tools.sub">Everyday shortcuts.</p>
-  <div class="tools">
-    <div class="card">
-      <h3 data-i18n="tools.coord">📍 Convert coordinates</h3>
-      <div class="row">
-        <input type="text" id="co-text" placeholder="-23.55, -46.63  |  333400 7394600 23S" style="flex:2">
-        <select id="co-datum"><option value="sirgas2000">SIRGAS 2000</option><option value="sad69">SAD69</option><option value="corregoalegre">Córrego Alegre</option></select>
+<section class="screen page" id="tools">
+  <div class="page-inner">
+    <div class="page-head">
+      <h1 data-i18n="tools.title">Tools</h1>
+      <p data-i18n="tools.sub">Everyday shortcuts.</p>
+    </div>
+    <div class="cols">
+      <div class="card">
+        <h3 data-i18n="tools.coord">Convert coordinates</h3>
+        <div class="row">
+          <input type="text" id="co-text" placeholder="-23.55, -46.63  |  333400 7394600 23S" style="flex:2">
+          <select id="co-datum"><option value="sirgas2000">SIRGAS 2000</option><option value="sad69">SAD69</option><option value="corregoalegre">Córrego Alegre</option></select>
+        </div>
+        <button class="btn block" id="co-go" data-i18n="tools.convert">Convert</button>
+        <div id="co-res"></div>
       </div>
-      <button class="btn block" id="co-go" data-i18n="tools.convert">Convert</button>
-      <div id="co-res"></div>
-    </div>
-    <div class="card">
-      <h3 data-i18n="tools.geocode">🏠 Address → coordinates</h3>
-      <div class="ac"><input type="text" id="ge-address" data-i18n-ph="cad.address_ph" placeholder="Street, number, city"><div class="ac-list" id="ge-ac"></div></div>
-      <button class="btn block" id="ge-go" data-i18n="tools.search">Search</button>
-      <div id="ge-res"></div>
-    </div>
-    <div class="card">
-      <h3 data-i18n="tools.takeoff">📏 Quantity takeoff</h3>
-      <p class="muted" style="margin-top:-6px" data-i18n="tools.takeoff_sub">Network length per layer, areas and block counts.</p>
-      <div class="drop" data-accept=".dwg,.dxf" id="qt-drop"></div>
-      <label class="f" data-i18n="tools.units">Drawing units</label>
-      <select id="qt-scale"><option value="" data-i18n="tools.units_auto">Automatic (from the drawing)</option><option value="1">Metres</option><option value="0.01">Centimetres</option><option value="0.001">Millimetres</option></select>
-      <button class="btn block" id="qt-go" data-i18n="tools.compute">Compute</button>
-      <div id="qt-res"></div>
-    </div>
-    <div class="card">
-      <h3 data-i18n="tools.points">📊 Points spreadsheet → KMZ</h3>
-      <div class="drop" data-accept=".csv,.txt,.json" id="pt-drop"></div>
-      <div id="pt-op" style="display:none">
-        <div class="row">
-          <div><label class="f" data-i18n="tools.coords_in">Coordinates in</label><select id="pt-type"><option value="geo">Lat / Lon</option><option value="utm">UTM (E / N)</option></select></div>
-          <div><label class="f">Datum</label><select id="pt-datum"><option value="sirgas2000">SIRGAS 2000</option><option value="sad69">SAD69</option><option value="corregoalegre">Córrego Alegre</option></select></div>
-        </div>
-        <div class="row">
-          <div><label class="f" id="pt-la" data-i18n="tools.col_lat">Latitude column</label><select id="pt-a"></select></div>
-          <div><label class="f" id="pt-lb" data-i18n="tools.col_lon">Longitude column</label><select id="pt-b"></select></div>
-        </div>
-        <div class="row" id="pt-utm" style="display:none">
-          <div><label class="f" data-i18n="cad.zone">UTM zone</label><input type="number" id="pt-zone" value="23"></div>
-          <div><label class="f" data-i18n="cad.hemisphere">Hemisphere</label><select id="pt-hem"><option value="S" data-i18n="cad.south">South</option><option value="N" data-i18n="cad.north">North</option></select></div>
-        </div>
-        <div class="row">
-          <div><label class="f" data-i18n="tools.point_name">Point name</label><select id="pt-name"></select></div>
-          <div><label class="f" data-i18n="tools.group_by">Group/colour by</label><select id="pt-group"></select></div>
-        </div>
+      <div class="card">
+        <h3 data-i18n="tools.geocode">Address to coordinates</h3>
+        <div class="ac"><input type="text" id="ge-address" data-i18n-ph="cad.address_ph" placeholder="Street, number, city"><div class="ac-list" id="ge-ac"></div></div>
+        <button class="btn block" id="ge-go" data-i18n="tools.search">Search</button>
+        <div id="ge-res"></div>
       </div>
-      <button class="btn block" id="pt-go" data-i18n="tools.make_kmz">Make KMZ</button>
-      <div class="log" id="pt-log"></div>
-      <div class="result" id="pt-res"></div>
-      <div class="map" id="pt-map" style="height:320px;margin-top:14px;display:none"></div>
+      <div class="card">
+        <h3 data-i18n="tools.takeoff">Quantity takeoff</h3>
+        <p class="muted" style="margin:-4px 0 10px" data-i18n="tools.takeoff_sub">Network length per layer, areas and block counts.</p>
+        <div class="drop" data-accept=".dwg,.dxf" id="qt-drop"></div>
+        <label class="f" data-i18n="tools.units">Drawing units</label>
+        <select id="qt-scale"><option value="" data-i18n="tools.units_auto">Automatic (from the drawing)</option><option value="1">Metres</option><option value="0.01">Centimetres</option><option value="0.001">Millimetres</option></select>
+        <button class="btn block" id="qt-go" data-i18n="tools.compute">Compute</button>
+        <div id="qt-res"></div>
+      </div>
+      <div class="card">
+        <h3 data-i18n="tools.points">Points spreadsheet to KMZ</h3>
+        <div class="drop" data-accept=".csv,.txt,.json" id="pt-drop"></div>
+        <div id="pt-op" style="display:none">
+          <div class="row">
+            <div><label class="f" data-i18n="tools.coords_in">Coordinates in</label><select id="pt-type"><option value="geo">Lat / Lon</option><option value="utm">UTM (E / N)</option></select></div>
+            <div><label class="f">Datum</label><select id="pt-datum"><option value="sirgas2000">SIRGAS 2000</option><option value="sad69">SAD69</option><option value="corregoalegre">Córrego Alegre</option></select></div>
+          </div>
+          <div class="row">
+            <div><label class="f" id="pt-la" data-i18n="tools.col_lat">Latitude column</label><select id="pt-a"></select></div>
+            <div><label class="f" id="pt-lb" data-i18n="tools.col_lon">Longitude column</label><select id="pt-b"></select></div>
+          </div>
+          <div class="row" id="pt-utm" style="display:none">
+            <div><label class="f" data-i18n="cad.zone">UTM zone</label><input type="number" id="pt-zone" value="23"></div>
+            <div><label class="f" data-i18n="cad.hemisphere">Hemisphere</label><select id="pt-hem"><option value="S" data-i18n="cad.south">South</option><option value="N" data-i18n="cad.north">North</option></select></div>
+          </div>
+          <div class="row">
+            <div><label class="f" data-i18n="tools.point_name">Point name</label><select id="pt-name"></select></div>
+            <div><label class="f" data-i18n="tools.group_by">Group/colour by</label><select id="pt-group"></select></div>
+          </div>
+        </div>
+        <button class="btn block" id="pt-go" data-i18n="tools.make_kmz">Make KMZ</button>
+        <div class="log" id="pt-log"></div>
+        <div class="result" id="pt-res"></div>
+        <div class="map" id="pt-map" style="height:340px;margin-top:10px;display:none;border:1px solid var(--line);border-radius:var(--r);overflow:hidden"></div>
+      </div>
     </div>
   </div>
 </section>

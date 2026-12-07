@@ -25,6 +25,8 @@ function check(cond, msg) {
   const ctx = await browser.newContext({viewport: {width: 1440, height: 900}, deviceScaleFactor: scale, acceptDownloads: true, locale: 'en-US', timezoneId: 'America/Sao_Paulo'});
   const page = await ctx.newPage();
   const errors = [];
+  const tileHosts = new Set();
+  page.on('request', r => { const h = new globalThis.URL(r.url()).host; if (/arcgisonline/.test(h)) tileHosts.add(r.url().split('/services/')[1].split('/MapServer')[0]); });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/tile|Failed to load resource/i.test(m.text())) errors.push(m.text()); });
   const shot = async name => { if (SHOTS) { fs.mkdirSync(SHOTS, {recursive: true}); await page.screenshot({path: path.join(SHOTS, name + '.png')}); } };
@@ -37,6 +39,17 @@ function check(cond, msg) {
   await page.evaluate(() => localStorage.clear());
   await page.reload();
   check(await page.textContent('nav [data-t=cad]') === 'CAD → KMZ', 'English UI loads');
+  await page.waitForTimeout(1200);
+  check(tileHosts.has('World_Imagery') && tileHosts.has('Reference/World_Transportation'), 'satellite with road labels is the default base map');
+  await page.click('#cad-map .basemaps [data-b=map]');
+  await page.waitForTimeout(800);
+  check(tileHosts.has('World_Street_Map'), 'street map basemap loads');
+  await page.reload();
+  check(await page.getAttribute('#cad-map .basemaps button.on', 'data-b') === 'map', 'basemap choice remembered');
+  await page.click('#cad-map .basemaps [data-b=satellite]');
+  const box = await page.locator('#cad-map').boundingBox();
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  check(/UTM \d+[SN]/.test(await page.textContent('#cad-map .coords')), 'cursor coordinates shown: ' + await page.textContent('#cad-map .coords'));
 
   // ---- CAD: local-coordinate drawing is placed with zero input
   await upload('cad-drop', 'network_local.dxf');
@@ -63,6 +76,7 @@ function check(cond, msg) {
   check(recent.length > 0, 'location remembered for next time');
 
   // ---- CAD: UTM drawing without zone is placed using the recent project
+  await page.evaluate(() => { document.querySelector('#cad-status').innerHTML = ''; });
   await upload('cad-drop', 'network_utm.dxf');
   await page.waitForFunction(() => /Located|Best guess|Everything/.test(document.querySelector('#cad-status').textContent), null, {timeout: 20000});
   const st = await page.textContent('#cad-status');
@@ -82,7 +96,7 @@ function check(cond, msg) {
   await page.check('#lg-on');
   await page.fill('#lg-title', 'Network extension');
   await page.dispatchEvent('#lg-title', 'input');
-  await page.click('#edit-panel summary >> nth=-1').catch(() => {});
+  await page.evaluate(() => { document.querySelector('#simp').closest('details').open = true; });
   await page.fill('#simp', '1');
   await page.dispatchEvent('#simp', 'input');
   check(await page.isVisible('#legend-canvas'), 'legend preview drawn');
@@ -144,10 +158,12 @@ function check(cond, msg) {
   check(await page.textContent('nav [data-t=tools]') === 'Ferramentas', 'PT-BR toggle translates the menu');
   await page.click('nav [data-t=cad]');
   await page.waitForTimeout(800);
-  check(/Legenda/.test(await page.textContent('#cad-map .legend-box')), 'map legend translated');
+  check(/Camadas/.test(await page.textContent('#cad-map .legend-box')), 'map layers panel translated');
   check(/Como foi localizado/.test(await page.textContent('#cad-status')), 'location steps translated');
   await shot('cad-pt');
 
+  const emoji = (await page.evaluate(() => document.body.innerText)).match(/(?![©®™])\p{Extended_Pictographic}/gu);
+  check(!emoji, 'no emoji in the interface' + (emoji ? ': ' + emoji.join(' ') : ''));
   check(errors.length === 0, 'no console errors' + (errors.length ? ': ' + errors.join(' | ') : ''));
   await browser.close();
 })().catch(e => { console.error(e); process.exit(1); });

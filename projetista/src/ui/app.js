@@ -23,6 +23,7 @@ function applyI18n() {
   $$('[data-i18n]').forEach(el => { el.textContent = t(el.dataset.i18n); });
   $$('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
   $$('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
+  $$('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
   $$('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
   $$('.drop').forEach(d => d._paint && d._paint());
   rerenders.forEach(f => { try { f(); } catch (e) { console.warn(e); } });
@@ -34,6 +35,7 @@ $$('nav button').forEach(b => b.onclick = () => show(b.dataset.t));
 function show(screen) {
   $$('nav button').forEach(x => x.classList.toggle('active', x.dataset.t === screen));
   $$('.screen').forEach(s => s.classList.toggle('active', s.id === screen));
+  $$('#' + screen + ' .map').forEach(el => viewers[el.id] && el.offsetParent && viewers[el.id].ensure());
   [60, 400].forEach(ms => setTimeout(() => Object.values(viewers).forEach(v => v.map && v.map.invalidateSize()), ms));
 }
 const current = () => $('.screen.active').id;
@@ -76,14 +78,15 @@ function readFile(f) {
     r.onerror = fail; r.readAsDataURL(f);
   });
 }
-const ICON_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M12 16V4m0 0L7 9m5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>';
+const ICON_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 15V4m0 0L8 8m4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>';
+const ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>';
 function dropzone(id, onLoad) {
   const el = document.getElementById(id), accept = el.dataset.accept;
   let chosen = null;
   el._paint = () => {
     el.innerHTML = chosen
-      ? `✓ <b>${esc(chosen.name)}</b>${fmtBytes(chosen.size)} — ${esc(t('drop.change'))}`
-      : `${ICON_UP}<b>${esc(t('drop.here'))}</b>${esc(t('drop.or_click'))} (${accept.replaceAll(',', ', ')})`;
+      ? `${ICON_FILE}<div><b>${esc(chosen.name)}</b>${fmtBytes(chosen.size)} · ${esc(t('drop.change'))}</div>`
+      : `${ICON_UP}<div><b>${esc(t('drop.here'))}</b>${esc(t('drop.or_click'))} (${accept.replaceAll(',', ', ')})</div>`;
   };
   el._paint();
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept; inp.hidden = true; document.body.appendChild(inp);
@@ -110,8 +113,8 @@ function save(a) {
 }
 function offerDownload(sel, file, auto = true) {
   const el = $(sel);
-  el.innerHTML = `<span>📦 <b>${esc(file.name)}</b> <span class="muted">${fmtBytes(file.size || 0)}</span></span>`;
-  const b = document.createElement('button'); b.className = 'btn green sm'; b.textContent = t('common.download');
+  el.innerHTML = `<span class="fname">${ICON_FILE.replace('<svg', '<svg class="i"')}<b>${esc(file.name)}</b><span class="muted">${fmtBytes(file.size || 0)}</span></span>`;
+  const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = t('common.download');
   b.onclick = () => save(file); el.appendChild(b); el.classList.add('show');
   if (auto) save(file);
 }
@@ -133,38 +136,117 @@ window.addEventListener('drop', e => {
 });
 
 // ------------------------------------------------------------------ map viewer
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
+const ESRI_ATTR = 'Imagery © Esri, Maxar, Earthstar Geographics';
+const tiles = (url, o = {}) => L.tileLayer(url, {maxZoom: 21, maxNativeZoom: 19, ...o});
+// All from Esri's public tile services (no key needed): satellite with roads and place names, like
+// Google Earth; a street map like Google Maps;
+// a light map for checking colours; terrain.
+const BASEMAPS = {
+  satellite: {light: false, make: () => [tiles(ESRI + 'World_Imagery/MapServer/tile/{z}/{y}/{x}', {attribution: ESRI_ATTR}),
+    tiles(ESRI + 'Reference/World_Transportation/MapServer/tile/{z}/{y}/{x}'),
+    tiles(ESRI + 'Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}')]},
+  map: {light: true, make: () => [tiles(ESRI + 'World_Street_Map/MapServer/tile/{z}/{y}/{x}', {attribution: 'Tiles © Esri, HERE, Garmin, OpenStreetMap contributors'})]},
+  light: {light: true, make: () => [tiles(ESRI + 'Canvas/World_Light_Gray_Base/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom: 16, attribution: 'Tiles © Esri, HERE, Garmin, OpenStreetMap contributors'}),
+    tiles(ESRI + 'Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom: 16})]},
+  terrain: {light: true, make: () => [tiles(ESRI + 'World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {attribution: 'Tiles © Esri'})]},
+};
+const SVG_FIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6"/></svg>';
+
+// Geographic (SIRGAS 2000 / WGS84) -> UTM, for the cursor readout.
+function toUtm(lat, lon) {
+  const a = 6378137, f = 1 / 298.257222101, k0 = 0.9996, e2 = f * (2 - f), ep = e2 / (1 - e2);
+  const zone = Math.min(60, Math.floor((lon + 180) / 6) + 1), lon0 = (zone - 1) * 6 - 177;
+  const p = lat * Math.PI / 180, l = (lon - lon0) * Math.PI / 180, s = Math.sin(p), c = Math.cos(p);
+  const N = a / Math.sqrt(1 - e2 * s * s), T = Math.tan(p) ** 2, C = ep * c * c, A = c * l;
+  const M = a * ((1 - e2 / 4 - 3 * e2 ** 2 / 64 - 5 * e2 ** 3 / 256) * p - (3 * e2 / 8 + 3 * e2 ** 2 / 32 + 45 * e2 ** 3 / 1024) * Math.sin(2 * p)
+    + (15 * e2 ** 2 / 256 + 45 * e2 ** 3 / 1024) * Math.sin(4 * p) - (35 * e2 ** 3 / 3072) * Math.sin(6 * p));
+  const e = 500000 + k0 * N * (A + (1 - T + C) * A ** 3 / 6 + (5 - 18 * T + T * T + 72 * C - 58 * ep) * A ** 5 / 120);
+  const n = k0 * (M + N * Math.tan(p) * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep) * A ** 6 / 720));
+  return {zone, south: lat < 0, e, n: lat < 0 ? n + 10000000 : n};
+}
+const kindOf = g => { const k = g.kinds || {}; return Object.keys(k).sort((a, b) => k[b] - k[a])[0] || 'point'; };
+
 const viewers = {};
 class Viewer {
   constructor(id) { this.id = id; this.el = document.getElementById(id); this.hidden = new Set(); this.override = null; this.labels = null; viewers[id] = this; }
   ensure() {
     if (this.map) return true;
-    if (typeof L === 'undefined') { this.el.innerHTML = `<div class="empty">${esc(t('viewer.no_leaflet'))}</div>`; return false; }
-    this.el.innerHTML = '';
-    const m = L.map(this.el, {zoomControl: true, preferCanvas: true});
-    const streets = L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {maxZoom: 20, maxNativeZoom: 19, attribution: '© OpenStreetMap'});
-    const sat = L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}', {maxZoom: 20, maxNativeZoom: 19, attribution: 'Esri, Maxar'});
-    let warned = false;
-    const warn = () => { if (!warned) { warned = true; toast(t('viewer.no_tiles')); } };
-    streets.on('tileerror', warn); sat.on('tileerror', warn);
-    (store.get('basemap', 'streets') === 'sat' ? sat : streets).addTo(m);
-    m.on('baselayerchange', e => store.set('basemap', e.layer === sat ? 'sat' : 'streets'));
-    L.control.layers({[t('viewer.streets')]: streets, [t('viewer.satellite')]: sat}).addTo(m);
-    L.control.scale({imperial: false}).addTo(m);
-    m.setView([-15, -50], 4);
-    this.legendEl = document.createElement('div'); this.legendEl.className = 'legend-box'; this.legendEl.style.display = 'none';
-    L.DomEvent.disableClickPropagation(this.legendEl); L.DomEvent.disableScrollPropagation(this.legendEl);
-    this.el.appendChild(this.legendEl);
-    this.hint = document.createElement('div'); this.hint.className = 'map-hint'; this.el.appendChild(this.hint);
+    if (typeof L === 'undefined') { this.el.innerHTML = `<div class="map-empty">${esc(t('viewer.no_leaflet'))}</div>`; return false; }
+    const m = L.map(this.el, {zoomControl: false, preferCanvas: true, attributionControl: true});
     this.map = m;
+    m.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
+    L.control.zoom({position: 'topleft', zoomInTitle: '+', zoomOutTitle: '−'}).addTo(m);
+    // zoom to data
+    const Fit = L.Control.extend({onAdd: () => {
+      const d = L.DomUtil.create('div', 'leaflet-bar');
+      this.fitBtn = L.DomUtil.create('a', '', d); this.fitBtn.href = '#'; this.fitBtn.innerHTML = SVG_FIT; this.fitBtn.setAttribute('role', 'button');
+      L.DomEvent.on(this.fitBtn, 'click', e => { L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e); this.fit(); });
+      return d;
+    }});
+    new Fit({position: 'topleft'}).addTo(m);
+    // basemap switcher (bottom left), scale above it
+    const Switch = L.Control.extend({onAdd: () => {
+      this.switchEl = L.DomUtil.create('div', 'basemaps');
+      L.DomEvent.disableClickPropagation(this.switchEl);
+      return this.switchEl;
+    }});
+    new Switch({position: 'bottomleft'}).addTo(m);
+    L.control.scale({imperial: false, position: 'bottomleft'}).addTo(m);
+    // cursor coordinates (bottom right, above the attribution)
+    const Coords = L.Control.extend({onAdd: () => { this.coordsEl = L.DomUtil.create('div', 'coords'); return this.coordsEl; }});
+    new Coords({position: 'bottomright'}).addTo(m);
+    m.on('mousemove', e => this.showCoords(e.latlng));
+    m.on('mouseout', () => { this.coordsEl.textContent = ''; });
+    // layers panel (top right)
+    const Layers = L.Control.extend({onAdd: () => {
+      this.legendEl = L.DomUtil.create('div', 'legend-box' + (store.get('layers_collapsed', false) ? ' collapsed' : ''));
+      this.legendEl.style.display = 'none';
+      L.DomEvent.disableClickPropagation(this.legendEl); L.DomEvent.disableScrollPropagation(this.legendEl);
+      return this.legendEl;
+    }});
+    new Layers({position: 'topright'}).addTo(m);
+    this.hint = document.createElement('div'); this.hint.className = 'map-hint'; this.el.appendChild(this.hint);
+    this.setBase(store.get('basemap', 'satellite'));
+    const r = store.get('recent', [])[0];
+    m.setView(r || [-15, -52], r ? 13 : 4);
     return true;
+  }
+  setBase(name) {
+    if (!BASEMAPS[name]) name = 'satellite';
+    if (this.base) this.base.forEach(l => this.map.removeLayer(l));
+    this.baseName = name;
+    let warned = false;
+    this.base = BASEMAPS[name].make();
+    this.base.forEach(l => {
+      l.on('tileerror', () => { if (!warned && !Viewer.warned) { warned = Viewer.warned = true; toast(t('viewer.no_tiles')); } });
+      l.addTo(this.map);
+    });
+    this.el.classList.toggle('light-base', BASEMAPS[name].light);
+    this.paintSwitch();
+  }
+  paintSwitch() {
+    if (!this.switchEl) return;
+    this.switchEl.innerHTML = Object.keys(BASEMAPS).map(b => `<button data-b="${b}" class="${b === this.baseName ? 'on' : ''}">${esc(t('viewer.' + b))}</button>`).join('');
+    this.switchEl.querySelectorAll('button').forEach(b => b.onclick = () => {
+      store.set('basemap', b.dataset.b);
+      Object.values(viewers).forEach(v => v.map && v.setBase(b.dataset.b));
+    });
+    if (this.fitBtn) this.fitBtn.title = t('viewer.fit');
+  }
+  showCoords(ll) {
+    const u = toUtm(ll.lat, ll.lng), sp = v => Math.round(v).toLocaleString('en').replaceAll(',', ' ');
+    this.coordsEl.textContent = `${ll.lat.toFixed(6)}°, ${ll.lng.toFixed(6)}°   UTM ${u.zone}${u.south ? 'S' : 'N'}  ${sp(u.e)} E  ${sp(u.n)} N`;
   }
   setHint(text) { if (!this.ensure()) return; this.hint.textContent = text || ''; this.hint.classList.toggle('show', !!text); }
   style(p) {
     const o = (this.override && this.override(p._group)) || {};
-    return {color: o.color || p._color, weight: o.width ?? p._width ?? 2, opacity: 1, fillColor: o.color || p._fill || p._color, fillOpacity: o.fill_opacity ?? p._fill_opacity ?? .35};
+    return {color: o.color || p._color, weight: Math.max(2, o.width ?? p._width ?? 2), opacity: 1, lineCap: 'round', lineJoin: 'round',
+      fillColor: o.color || p._fill || p._color, fillOpacity: o.fill_opacity ?? p._fill_opacity ?? .35};
   }
   show(geojson, groups, opts = {}) {
     if (!this.ensure()) return;
+    this.el.querySelector('.map-empty')?.remove();
     this.data = geojson; this.groups = groups || this.groups || [];
     this.render();
     this.legend();
@@ -177,19 +259,20 @@ class Viewer {
     const feats = this.data.features.filter(f => !this.hidden.has(f.properties._group));
     const many = feats.length > 1500;
     this.layer = L.geoJSON({type: 'FeatureCollection', features: feats}, {
-      style: f => this.style(f.properties),
-      pointToLayer: (f, ll) => {
-        const s = this.style(f.properties);
-        return L.circleMarker(ll, {radius: many ? 4 : 6, color: '#fff', weight: many ? 1 : 2, fillColor: s.color, fillOpacity: 1});
-      },
+      // L.geoJSON applies `style` to point markers too, so points get their own style here.
+      style: f => /Point/.test(f.geometry.type)
+        ? {radius: many ? 3.5 : 5, color: '#000', opacity: .8, weight: 1, fillColor: this.style(f.properties).color, fillOpacity: 1}
+        : this.style(f.properties),
+      pointToLayer: (f, ll) => L.circleMarker(ll),
       onEachFeature: (f, l) => {
         const p = f.properties;
         l.bindPopup(() => {
           const rows = Object.entries(p).filter(([k]) => !k.startsWith('_'));
-          return `<b>${esc(p._name || '')}</b><div class="muted">${esc(p._group)}</div><table>${rows.map(([k, v]) => `<tr><td style="color:#6b7290">${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table>`;
-        });
+          return `<div class="attr-h"><b>${esc(p._name || '—')}</b><span>${esc(p._group)}</span></div>` +
+            (rows.length ? `<div class="attr"><table>${rows.map(([k, v]) => `<tr><td>${esc(k)}</td><td>${esc(v)}</td></tr>`).join('')}</table></div>` : '');
+        }, {maxWidth: 360});
         const lab = this.labels && this.labels(p);
-        if (lab && !many) l.bindTooltip(esc(lab), {permanent: true, direction: 'right', className: 'lbl', offset: [6, 0]});
+        if (lab && !many) l.bindTooltip(esc(lab), {permanent: true, direction: 'right', className: 'lbl', offset: [5, 0]});
       },
     }).addTo(m);
   }
@@ -197,18 +280,24 @@ class Viewer {
     if (!this.layer) return;
     setTimeout(() => {
       this.map.invalidateSize();
-      try { this.map.fitBounds(this.layer.getBounds(), {padding: [30, 30], maxZoom: 19}); } catch (e) { /* empty */ }
+      try { this.map.fitBounds(this.layer.getBounds(), {padding: [40, 40], maxZoom: 19}); } catch (e) { /* empty */ }
     }, 60);
   }
   legend() {
+    this.paintSwitch();
     const g = this.groups || [];
     if (!g.length) { this.legendEl.style.display = 'none'; return; }
     this.legendEl.style.display = '';
-    this.legendEl.innerHTML = `<b>${esc(t('viewer.legend'))}</b>` + g.map(x => {
+    const rows = g.map(x => {
       const o = (this.override && this.override(x.name)) || {};
       if (o.hidden) return '';
-      return `<label><input type="checkbox" data-g="${esc(x.name)}" ${this.hidden.has(x.name) ? '' : 'checked'}><span class="sw" style="background:${o.color || x.color}"></span>${esc(o.rename || x.name)} <span class="muted">${x.count}</span></label>`;
+      return `<label title="${esc(o.rename || x.name)}"><input type="checkbox" data-g="${esc(x.name)}" ${this.hidden.has(x.name) ? '' : 'checked'}>` +
+        `<span class="sw ${kindOf(x)}" style="--c:${o.color || x.color}"></span><span class="nm">${esc(o.rename || x.name)}</span><span class="ct">${x.count}</span></label>`;
     }).join('');
+    this.legendEl.innerHTML = `<div class="lb-head">${esc(t('viewer.layers'))} <span>${g.length}</span></div><div class="lb-body">${rows}</div>`;
+    this.legendEl.querySelector('.lb-head').onclick = () => {
+      const c = this.legendEl.classList.toggle('collapsed'); store.set('layers_collapsed', c);
+    };
     this.legendEl.querySelectorAll('input').forEach(c => c.onchange = () => {
       c.checked ? this.hidden.delete(c.dataset.g) : this.hidden.add(c.dataset.g);
       this.render();
@@ -257,8 +346,8 @@ async function checkConverter() {
 }
 function paintConverter() {
   $('#cad-conv').innerHTML = cad.converter
-    ? `<span class="badge ok">✓ ${esc(t('cad.conv_ok'))}</span>`
-    : `<span class="badge warn">${esc(t('cad.conv_missing'))}</span> <a href="https://www.opendesign.com/guestfiles/oda_file_converter" target="_blank">${esc(t('cad.conv_get'))}</a>`;
+    ? `<span class="conv" title="${esc(t('cad.conv_ok'))}"><i></i>DWG</span>`
+    : `<a class="conv warn" href="https://www.opendesign.com/guestfiles/oda_file_converter" target="_blank" title="${esc(t('cad.conv_missing'))}"><i></i>DWG · ${esc(t('cad.conv_get'))}</a>`;
 }
 
 dropzone('cad-drop', async a => {
@@ -364,8 +453,7 @@ function showCadResult(j, fresh) {
 function drawCandidates() {
   if (!cadView.ensure()) return;
   if (cadView.cands) cadView.map.removeLayer(cadView.cands);
-  cadView.cands = L.layerGroup(cad.candidates.map(c => L.circleMarker([c.lat, c.lon], {radius: 9, color: '#fff', weight: 2, fillColor: '#7c3aed', fillOpacity: .9})
-    .bindTooltip(`${t('cad.zone')} ${c.zone}${c.south ? 'S' : 'N'}`)
+  cadView.cands = L.layerGroup(cad.candidates.map(c => L.marker([c.lat, c.lon], {icon: L.divIcon({className: 'zone-pin', html: `<span>${c.zone}${c.south ? 'S' : 'N'}</span>`, iconSize: [0, 0]}), title: `${t('cad.zone')} ${c.zone}${c.south ? 'S' : 'N'}`})
     .on('click', e => { L.DomEvent.stopPropagation(e); stopPicking(); locate({zone: String(c.zone), south: c.south}); }))).addTo(cadView.map);
   if (!cad.res) cadView.map.fitBounds(L.latLngBounds(cad.candidates.map(c => [c.lat, c.lon])).pad(.3));
 }
@@ -572,7 +660,6 @@ function paintEditInfo() {
   $('#edit-info').innerHTML = t('edit.info', {n: j.geojson.features.length, g: j.groups.length, size: fmtBytes(j.size)}) +
     (dropped.length ? `<div class="log"><div class="err">${esc(t('edit.dropped', {list: dropped.map(([k, n]) => `${n} ${k}`).join(', ')}))}</div></div>` : '');
 }
-function kindOf(g) { const k = g.kinds || {}; return Object.keys(k).sort((a, b) => k[b] - k[a])[0] || 'point'; }
 function paintGroups() {
   if (!ed.info) return;
   $('#edit-groups').innerHTML = ed.info.groups.map((g, i) => {

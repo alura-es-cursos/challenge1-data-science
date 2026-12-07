@@ -1,5 +1,21 @@
 # Changelog
 
+## 0.3.1
+
+### Changed
+- **Professional, map-first interface.** The map fills the window and the tools sit in a side panel, like a GIS application. The look is neutral and compact, with a top bar, no gradients and no emojis.
+- **Base maps like the ones used every day:**
+  - satellite imagery with road and place names (default, like Google Earth);
+  - a street map, a light grey map and terrain.
+  The choice is remembered. All are from Esri's public services and need no key.
+- **Map viewer:**
+  - cursor coordinates in latitude/longitude and UTM;
+  - a *Zoom to data* button;
+  - a collapsible *Layers* panel whose symbols show lines, areas and points;
+  - attribute-table popups;
+  - Google Earth-style labels;
+  - labelled UTM-zone pins when the location must be chosen.
+
 ## 0.3.0
 
 First public release, under GPL-3.0-or-later.
