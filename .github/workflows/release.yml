@@ -1,0 +1,39 @@
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+defaults:
+  run:
+    working-directory: projetista
+
+jobs:
+  build:
+    name: Build (${{ matrix.target }})
+    runs-on: ${{ matrix.os }}
+    strategy:
+      matrix:
+        include:
+          - { os: windows-latest, target: x86_64-pc-windows-msvc, exe: projetista.exe, asset: projetista-windows-x64.exe }
+          - { os: macos-latest, target: aarch64-apple-darwin, exe: projetista, asset: projetista-macos-arm64 }
+          - { os: macos-13, target: x86_64-apple-darwin, exe: projetista, asset: projetista-macos-x64 }
+          - { os: ubuntu-latest, target: x86_64-unknown-linux-gnu, exe: projetista, asset: projetista-linux-x64 }
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+      - run: cargo build --release --locked --target ${{ matrix.target }}
+      - name: Package
+        shell: bash
+        run: |
+          mkdir -p dist
+          cp target/${{ matrix.target }}/release/${{ matrix.exe }} dist/${{ matrix.asset }}
+      - uses: softprops/action-gh-release@v2
+        with:
+          files: projetista/dist/${{ matrix.asset }}
+          generate_release_notes: true
