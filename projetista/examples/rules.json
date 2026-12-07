@@ -1,0 +1,22 @@
+{
+  "first_match": true,
+  "keep_unmatched": true,
+  "rules": [
+    {
+      "name": "Critical poles",
+      "color": "#E53935",
+      "label": "ID",
+      "if": {
+        "all": [
+          { "field": "layer", "equals": "POLES" },
+          { "any": [
+              { "field": "STATE", "in": ["bad", "critical"] },
+              { "field": "HEIGHT", "lt": 10 }
+          ] }
+        ]
+      }
+    },
+    { "name": "Poles OK", "color": "#43A047", "label": "ID", "if": { "field": "layer", "equals": "POLES" } },
+    { "name": "Network", "color": "#1E88E5", "if": { "field": "layer", "contains": "NETWORK" } }
+  ]
+}

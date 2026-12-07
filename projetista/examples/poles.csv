@@ -1,0 +1,4 @@
+project;ID;HEIGHT;STATE;E;N
+Example Street;P1;11;good;332700;7393800
+Example Street;P2;12;bad;332820;7393835
+Example Street;P3;9;critical;332940;7393820

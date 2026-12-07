@@ -1,0 +1,15 @@
+{
+  "name": "Network extension (clean)",
+  "groups": {
+    "POLES": { "rename": "Poles", "color": "#E53935", "icon": "circle", "label_field": "ID", "show_labels": true },
+    "LV_NETWORK": { "rename": "Low voltage", "color": "#1E88E5", "width": 3 },
+    "MV_NETWORK": { "rename": "Medium voltage", "color": "#8E24AA", "width": 4 },
+    "LOTS": { "color": "#FDD835", "fill_opacity": 0.25 },
+    "GRID": { "hidden": true },
+    "TITLE": { "hidden": true }
+  },
+  "simplify_m": 0.5,
+  "decimals": 7,
+  "drop_fields": ["cad_type"],
+  "drop_descriptions": false
+}
