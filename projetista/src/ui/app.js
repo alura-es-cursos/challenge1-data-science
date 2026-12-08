@@ -10,8 +10,40 @@ const store = {
   set(k, v) { try { localStorage.setItem('projetista.' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
 };
 
+// ------------------------------------------------------------------ settings
+// Preferences live in one localStorage entry, merged over the defaults. The settings
+// drawer (gear in the top bar) edits them; every change applies at once.
+const DEFAULTS = {
+  lang: 'system', theme: 'light', density: 'comfortable',
+  basemap: 'satellite', labels: 'md', coords: true, coordfmt: 'dd',
+  datum: '', online: true, texts: true, step: '1',
+  recent: true,
+};
+const settings = Object.assign({}, DEFAULTS, store.get('settings', {}));
+if (store.get('settings') === undefined) {
+  // 0.3 kept the language and the base map in keys of their own.
+  const lang = store.get('lang'), basemap = store.get('basemap');
+  if (lang === 'en' || lang === 'pt') settings.lang = lang;
+  if (basemap) settings.basemap = basemap;
+  try { localStorage.removeItem('projetista.lang'); localStorage.removeItem('projetista.basemap'); } catch (e) { /* private mode */ }
+  if (lang || basemap) store.set('settings', settings);
+}
+const sysLang = () => (navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en';
+const darkMq = window.matchMedia('(prefers-color-scheme: dark)');
+// Theme, density, label size and the coordinate readout: pure CSS switches on <html>.
+function applyLook() {
+  const h = document.documentElement;
+  h.dataset.theme = settings.theme === 'system' ? (darkMq.matches ? 'dark' : 'light') : settings.theme;
+  h.dataset.labels = settings.labels;
+  h.classList.toggle('compact', settings.density === 'compact');
+  h.classList.toggle('no-coords', !settings.coords);
+}
+applyLook();
+darkMq.addEventListener('change', () => settings.theme === 'system' && applyLook());
+function recent() { return settings.recent ? store.get('recent', []) : []; }
+
 // ------------------------------------------------------------------ i18n
-let LANG = store.get('lang', (navigator.language || 'en').toLowerCase().startsWith('pt') ? 'pt' : 'en');
+let LANG = settings.lang === 'system' ? sysLang() : settings.lang;
 const has = k => !!(I18N[LANG] && k in I18N[LANG]);
 function t(key, vars = {}) {
   const s = (I18N[LANG] && I18N[LANG][key]) ?? I18N.en[key] ?? key;
@@ -24,11 +56,9 @@ function applyI18n() {
   $$('[data-i18n-ph]').forEach(el => { el.placeholder = t(el.dataset.i18nPh); });
   $$('[data-i18n-html]').forEach(el => { el.innerHTML = t(el.dataset.i18nHtml); });
   $$('[data-i18n-title]').forEach(el => { el.title = t(el.dataset.i18nTitle); });
-  $$('.lang button').forEach(b => b.classList.toggle('on', b.dataset.lang === LANG));
   $$('.drop').forEach(d => d._paint && d._paint());
   rerenders.forEach(f => { try { f(); } catch (e) { console.warn(e); } });
 }
-$$('.lang button').forEach(b => b.onclick = () => { LANG = b.dataset.lang; store.set('lang', LANG); applyI18n(); });
 
 // ------------------------------------------------------------------ basics
 $$('nav button').forEach(b => b.onclick = () => show(b.dataset.t));
@@ -165,6 +195,12 @@ function toUtm(lat, lon) {
   const n = k0 * (M + N * Math.tan(p) * (A * A / 2 + (5 - T + 9 * C + 4 * C * C) * A ** 4 / 24 + (61 - 58 * T + T * T + 600 * C - 330 * ep) * A ** 6 / 720));
   return {zone, south: lat < 0, e, n: lat < 0 ? n + 10000000 : n};
 }
+// 7394554.3 -> "7 394 554.3", the way coordinates are written on drawings.
+const spaced = (v, d = 0) => v.toFixed(d).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+function dms(v, pos, neg) {
+  const a = Math.abs(v), d = Math.floor(a), m = Math.floor((a - d) * 60), s = ((a - d) * 60 - m) * 60;
+  return `${d}°${String(m).padStart(2, '0')}′${s.toFixed(2).padStart(5, '0')}″${v < 0 ? neg : pos}`;
+}
 const kindOf = g => { const k = g.kinds || {}; return Object.keys(k).sort((a, b) => k[b] - k[a])[0] || 'point'; };
 
 const viewers = {};
@@ -197,7 +233,7 @@ class Viewer {
     const Coords = L.Control.extend({onAdd: () => { this.coordsEl = L.DomUtil.create('div', 'coords'); return this.coordsEl; }});
     new Coords({position: 'bottomright'}).addTo(m);
     m.on('mousemove', e => this.showCoords(e.latlng));
-    m.on('mouseout', () => { this.coordsEl.textContent = ''; });
+    m.on('mouseout', () => { this.coordsEl.innerHTML = ''; });
     // layers panel (top right)
     const Layers = L.Control.extend({onAdd: () => {
       this.legendEl = L.DomUtil.create('div', 'legend-box' + (store.get('layers_collapsed', false) ? ' collapsed' : ''));
@@ -207,8 +243,8 @@ class Viewer {
     }});
     new Layers({position: 'topright'}).addTo(m);
     this.hint = document.createElement('div'); this.hint.className = 'map-hint'; this.el.appendChild(this.hint);
-    this.setBase(store.get('basemap', 'satellite'));
-    const r = store.get('recent', [])[0];
+    this.setBase(settings.basemap);
+    const r = recent()[0];
     m.setView(r || [-15, -52], r ? 13 : 4);
     return true;
   }
@@ -229,14 +265,15 @@ class Viewer {
     if (!this.switchEl) return;
     this.switchEl.innerHTML = Object.keys(BASEMAPS).map(b => `<button data-b="${b}" class="${b === this.baseName ? 'on' : ''}">${esc(t('viewer.' + b))}</button>`).join('');
     this.switchEl.querySelectorAll('button').forEach(b => b.onclick = () => {
-      store.set('basemap', b.dataset.b);
-      Object.values(viewers).forEach(v => v.map && v.setBase(b.dataset.b));
+      setSetting('basemap', b.dataset.b);
     });
     if (this.fitBtn) this.fitBtn.title = t('viewer.fit');
   }
   showCoords(ll) {
-    const u = toUtm(ll.lat, ll.lng), sp = v => Math.round(v).toLocaleString('en').replaceAll(',', ' ');
-    this.coordsEl.textContent = `${ll.lat.toFixed(6)}°, ${ll.lng.toFixed(6)}°   UTM ${u.zone}${u.south ? 'S' : 'N'}  ${sp(u.e)} E  ${sp(u.n)} N`;
+    if (!settings.coords) return;
+    const u = toUtm(ll.lat, ll.lng);
+    const geo = settings.coordfmt === 'dms' ? `${dms(ll.lat, 'N', 'S')}  ${dms(ll.lng, 'E', 'W')}` : `${ll.lat.toFixed(6)}°  ${ll.lng.toFixed(6)}°`;
+    this.coordsEl.innerHTML = `<span>${geo}</span><span>E ${spaced(u.e, 1)}  N ${spaced(u.n, 1)}</span><span class="z">${u.zone}${u.south ? 'S' : 'N'}</span>`;
   }
   setHint(text) { if (!this.ensure()) return; this.hint.textContent = text || ''; this.hint.classList.toggle('show', !!text); }
   style(p) {
@@ -330,8 +367,8 @@ function autocomplete(input, list, onPick) {
 const cadView = new Viewer('cad-map');
 const cad = {file: null, layers: [], selected: new Set(), report: null, res: null, base: null, T0: null,
   adj: {dx: 0, dy: 0, rot: 0, scale: 1}, adjusting: false, picking: false, matching: null, pairs: [], candidates: null};
-const recent = () => store.get('recent', []);
 function remember(lat, lon) {
+  if (!settings.recent) return;
   const r = recent().filter(p => Math.hypot(p[0] - lat, p[1] - lon) > 0.01);
   r.unshift([+lat.toFixed(5), +lon.toFixed(5)]);
   store.set('recent', r.slice(0, 10));
@@ -340,6 +377,7 @@ function remember(lat, lon) {
 async function checkConverter() {
   try {
     const s = await api('status');
+    $('#set-version').textContent = $('#set-version2').textContent = s.version;
     cad.converter = s.dwg_converter;
     rerenders.push(paintConverter); paintConverter();
   } catch (e) { /* ignore */ }
@@ -347,7 +385,7 @@ async function checkConverter() {
 function paintConverter() {
   $('#cad-conv').innerHTML = cad.converter
     ? `<span class="conv" title="${esc(t('cad.conv_ok'))}"><i></i>DWG</span>`
-    : `<a class="conv warn" href="https://www.opendesign.com/guestfiles/oda_file_converter" target="_blank" title="${esc(t('cad.conv_missing'))}"><i></i>DWG · ${esc(t('cad.conv_get'))}</a>`;
+    : `<a class="conv warn" href="https://www.opendesign.com/guestfiles/oda_file_converter" target="_blank" title="${esc(t('cad.conv_missing'))}"><i></i>DWG<span> · ${esc(t('cad.conv_get'))}</span></a>`;
 }
 
 dropzone('cad-drop', async a => {
@@ -356,6 +394,7 @@ dropzone('cad-drop', async a => {
   status($('#cad-status'), 'busy', esc(t('cad.reading')));
   try {
     const j = await api('cad/layers', {file: a});
+    cad.unit = j.unit_metres ?? null;
     cad.layers = j.layers; cad.selected = new Set(j.layers.map(l => l[0]));
     paintLayers();
   } catch (e) {
@@ -447,8 +486,33 @@ function showCadResult(j, fresh) {
   cadView.override = null;
   cadView.show(j.geojson, j.groups, {fit: fresh});
   $('#cad-actions').style.display = '';
+  paintCarimbo();
   offerDownload('#cad-res', j.file, false);
 }
+
+// The result summary, laid out like the title block (carimbo) of a drawing sheet.
+const DATUM_NAMES = {sirgas2000: 'SIRGAS 2000', sad69: 'SAD69', corregoalegre: 'Córrego Alegre'};
+const UNIT_NAMES = [[1, 'm'], [0.001, 'mm'], [0.01, 'cm'], [0.1, 'dm'], [1000, 'km'], [0.0254, 'in'], [0.3048, 'ft']];
+function unitName(tr) {
+  if (tr.geographic) return '°';
+  const u = cad.unit ?? Math.hypot(tr.pre.a, tr.pre.b);
+  const k = UNIT_NAMES.find(([f]) => Math.abs(u / f - 1) < 0.02);
+  return k ? k[1] : `${u.toPrecision(4)} m`;
+}
+function paintCarimbo() {
+  const j = cad.res, el = $('#cad-cb');
+  if (!j) { el.innerHTML = ''; return; }
+  const tr = j.transform, conf = (cad.report && cad.report.confidence) || 'high', c = j.center_m || [0, 0];
+  const cell = (cls, key, val, vcls = '') => `<div class="${cls}"><span>${esc(t(key))}</span><b class="${vcls}" title="${esc(val)}">${esc(val)}</b></div>`;
+  el.innerHTML = '<div class="cb">' +
+    cell('w3', 'cb.file', cad.file ? cad.file.name : '—') +
+    cell('', 'cb.datum', DATUM_NAMES[tr.datum] || tr.datum) +
+    cell('', 'cb.zone', `${tr.zone}${tr.south ? 'S' : 'N'}`, 'acc') +
+    cell('', 'cb.units', unitName(tr)) +
+    cell('', 'cb.confidence', t('cb.conf_' + conf), conf) +
+    cell('w2', 'cb.centre', `E ${spaced(c[0])}  N ${spaced(c[1])}`) + '</div>';
+}
+rerenders.push(paintCarimbo);
 
 function drawCandidates() {
   if (!cadView.ensure()) return;
@@ -677,7 +741,7 @@ function paintGroups() {
         ${kind === 'polygon' ? `<div><label>${esc(t('edit.fill'))} <span>${Math.round((e.fill_opacity ?? g.fill_opacity) * 100)}%</span></label><input type="range" min="0" max="1" step="0.05" value="${e.fill_opacity ?? g.fill_opacity}" data-i="${i}" data-k="fill_opacity"></div>` : ''}
         ${kind === 'point' ? `<div><label>${esc(t('edit.icon'))}</label><select data-i="${i}" data-k="icon"><option value="">${esc(t('edit.keep'))}</option>${ed.info.icons.map(ic => `<option ${e.icon === ic.name ? 'selected' : ''} value="${ic.name}">${esc(t('icon.' + ic.name))}</option>`).join('')}</select></div>` : ''}
         <div><label>${esc(t('edit.label'))}</label><select data-i="${i}" data-k="label_field">${fieldOpts}</select></div>
-        <div><label class="check" style="margin-top:18px;font-size:13px"><input type="checkbox" data-i="${i}" data-k="show_labels" ${e.show_labels === false ? '' : (e.show_labels ? 'checked' : '')}> ${esc(t('edit.show_labels'))}</label></div>
+        <div><label class="check" style="margin-top:18px"><input type="checkbox" data-i="${i}" data-k="show_labels" ${e.show_labels === false ? '' : (e.show_labels ? 'checked' : '')}> ${esc(t('edit.show_labels'))}</label></div>
       </div></div>`;
   }).join('');
   $$('#edit-groups [data-k]').forEach(el => el.oninput = el.onchange = () => {
@@ -762,10 +826,10 @@ async function runEdit(download) {
   drawLegend();
   const j = await api('kmz/edit', {file: ed.file, edits: editsBody()});
   const r = j.report;
-  $('#edit-stats').innerHTML = `<div class="stat">
-    <div><b>${r.placemarks_in} → ${r.placemarks_out}</b><span>${esc(t('edit.st_items'))}</span></div>
-    <div><b>${r.vertices_in.toLocaleString()} → ${r.vertices_out.toLocaleString()}</b><span>${esc(t('edit.st_vertices'))}</span></div>
-    <div><b>${fmtBytes(j.size_in)} → ${fmtBytes(j.size_out)}</b><span>${esc(t('edit.st_size'))}</span></div></div>`;
+  $('#edit-stats').innerHTML = `<div class="cb">
+    <div><span>${esc(t('edit.st_items'))}</span><b>${r.placemarks_in} → ${r.placemarks_out}</b></div>
+    <div><span>${esc(t('edit.st_vertices'))}</span><b>${spaced(r.vertices_in)} → ${spaced(r.vertices_out)}</b></div>
+    <div><span>${esc(t('edit.st_size'))}</span><b>${fmtBytes(j.size_in)} → ${fmtBytes(j.size_out)}</b></div></div>`;
   ed.previewing = true;
   edView.override = null;
   edView.show(j.geojson, j.groups, {fit: false});
@@ -978,7 +1042,62 @@ rerenders.push(() => $('#pt-op').style.display !== 'none' && ptType());
 $('#quit').onclick = async () => {
   if (!confirm(t('side.quit_confirm'))) return;
   try { await api('quit'); } catch (e) { /* server already gone */ }
-  document.body.innerHTML = `<div style="margin:auto;text-align:center;color:#6b7290;font-size:18px">${esc(t('side.closed'))}</div>`;
+  document.body.innerHTML = `<div style="margin:auto;text-align:center;color:var(--muted);font:600 15px var(--f-head);text-transform:uppercase;letter-spacing:.1em">${esc(t('side.closed'))}</div>`;
 };
+
+// ------------------------------------------------------------------ settings drawer
+function setSetting(k, v) {
+  settings[k] = v;
+  store.set('settings', settings);
+  if (k === 'lang') { LANG = v === 'system' ? sysLang() : v; applyI18n(); }
+  if (['theme', 'density', 'labels', 'coords'].includes(k)) applyLook();
+  if (k === 'basemap') Object.values(viewers).forEach(w => w.map && w.setBase(v));
+  if (['datum', 'online', 'texts', 'step'].includes(k)) applyDrawingDefaults();
+  paintSettings();
+}
+// Defaults for every new drawing; the CAD options can still override them per drawing.
+function applyDrawingDefaults() {
+  $('#cad-datum').value = settings.datum;
+  $('#cad-online').checked = settings.online;
+  $('#cad-skiptx').checked = !settings.texts;
+  $('#adj-step').value = settings.step;
+}
+function paintSettings() {
+  $$('#settings select').forEach(el => { el.value = String(settings[el.id.slice(4)]); });
+  $$('#settings .switch input').forEach(el => { el.checked = !!settings[el.id.slice(4)]; });
+  $$('#settings .seg').forEach(g => g.querySelectorAll('button').forEach(b => {
+    const on = b.dataset.v === settings[g.id.slice(4)];
+    b.classList.toggle('on', on); b.setAttribute('aria-checked', on);
+  }));
+  $('#set-saved-n').textContent = t('set.saved_n', {n: store.get('recent', []).length});
+  $('#set-clear').disabled = !store.get('recent', []).length;
+}
+$$('#settings select').forEach(el => el.onchange = () => setSetting(el.id.slice(4), el.value));
+$$('#settings .switch input').forEach(el => el.onchange = () => setSetting(el.id.slice(4), el.checked));
+$$('#settings .seg button').forEach(b => { b.setAttribute('role', 'radio'); b.onclick = () => setSetting(b.parentElement.id.slice(4), b.dataset.v); });
+$('#set-clear').onclick = () => {
+  try { localStorage.removeItem('projetista.recent'); } catch (e) { /* private mode */ }
+  paintSettings(); toast(t('set.cleared'));
+};
+$('#set-reset').onclick = () => {
+  if (!confirm(t('set.reset_confirm'))) return;
+  ['settings', 'recent', 'layers_collapsed'].forEach(k => { try { localStorage.removeItem('projetista.' + k); } catch (e) { /* private mode */ } });
+  location.reload();
+};
+const settingsOpen = () => document.documentElement.classList.contains('settings-open');
+function openSettings(open) {
+  document.documentElement.classList.toggle('settings-open', open);
+  $('#settings').setAttribute('aria-hidden', String(!open));
+  if (open) { paintSettings(); setTimeout(() => $('#settings-close').focus(), 60); } else $('#settings-btn').focus();
+}
+$('#settings-btn').onclick = () => openSettings(!settingsOpen());
+$('#settings-close').onclick = () => openSettings(false);
+$('#settings-scrim').onclick = () => openSettings(false);
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && settingsOpen()) { e.stopImmediatePropagation(); openSettings(false); }
+}, true);
+rerenders.push(paintSettings);
+
+applyDrawingDefaults();
 applyI18n();
 checkConverter();

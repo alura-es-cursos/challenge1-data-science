@@ -3,11 +3,13 @@
 **Everyday tools for network designers**: power, telecom, water and gas.
 It turns CAD drawings into KMZ files that land in the right place, and lets you edit and colour KMZ files.
 It also builds PowerPoint presentations from spreadsheets.
-Everything runs on your own computer, in a map-first window that looks like the GIS tools you already use: satellite imagery with street names by default, plus street, light and terrain maps. You do not need to know the command line.
+Everything runs on your own computer, in a map-first window: satellite imagery with street names by default, plus street, light and terrain maps.
+The interface is styled like a drawing sheet, with a title block, monospace coordinates and one orange accent, in a light *Paper* theme or a dark *Blueprint* theme.
+You do not need to know the command line.
 
 ![CAD to KMZ, located automatically](docs/screenshots/cad-located.jpg)
 
-> *Projetista* is the Brazilian Portuguese word for "designer/draftsperson". The interface speaks **English and Brazilian Portuguese**.
+> *Projetista* is the Brazilian Portuguese word for "designer/draftsperson". The interface speaks **English and Brazilian Portuguese**; choose the language in *Settings*.
 
 ## Why
 
@@ -53,6 +55,21 @@ The panel *"How it was located"* shows every attempt. If the place is slightly o
 | KMZ editor | Rules mapper |
 |---|---|
 | ![KMZ editor](docs/screenshots/editor.jpg) | ![Rules mapper](docs/screenshots/mapper.jpg) |
+
+### Settings
+
+The gear in the top bar opens *Settings*. Changes apply at once and are kept in your browser.
+
+| Section | Options |
+|---|---|
+| **General** | language (system, English, Português), theme (*Paper*, *Blueprint* or follow the system), density (comfortable or compact) |
+| **Map** | default base map, label size, cursor coordinates on/off, lat/lon in decimal degrees or degrees-minutes-seconds |
+| **Drawings** | default datum, searching addresses online, exporting texts, adjustment step. The CAD options can still override them for one drawing. |
+| **Privacy & data** | remember recent locations on/off, clear the saved locations, reset all settings |
+
+| Settings | *Blueprint* theme |
+|---|---|
+| ![Settings](docs/screenshots/settings.jpg) | ![Blueprint theme](docs/screenshots/blueprint.jpg) |
 
 ## Install
 
@@ -167,10 +184,10 @@ The shifts are IBGE's official three-parameter translations. Accuracy is about 1
 
 Projetista runs as a small local web server on `127.0.0.1` that only your computer can reach. Your files never leave your machine. The internet is used only for:
 
-- **address searches**, through [OpenStreetMap Nominatim](https://nominatim.org). Projetista sends one request per second at most, following its [usage policy](https://operations.osmfoundation.org/policies/nominatim/). You can turn off searching for addresses found in drawings, in *Options* or with `--offline`;
+- **address searches**, through [OpenStreetMap Nominatim](https://nominatim.org). Projetista sends one request per second at most, following its [usage policy](https://operations.osmfoundation.org/policies/nominatim/). You can turn off searching for addresses found in drawings in *Settings*, in the CAD *Options*, or with `--offline`;
 - **map backgrounds**, from Esri's public map services (satellite imagery with road and place labels, street map, light grey map, terrain). Without internet the drawing is still shown, without the background.
 
-Recent project locations are remembered in your browser only, to help place the next drawing.
+Recent project locations are remembered in your browser only, to help place the next drawing. You can turn this off, or clear them, in *Settings → Privacy & data*.
 
 ## Project layout
 

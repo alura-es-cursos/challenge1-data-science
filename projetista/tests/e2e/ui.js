@@ -29,11 +29,16 @@ function check(cond, msg) {
   page.on('request', r => { const h = new globalThis.URL(r.url()).host; if (/arcgisonline/.test(h)) tileHosts.add(r.url().split('/services/')[1].split('/MapServer')[0]); });
   page.on('pageerror', e => errors.push(e.message));
   page.on('console', m => { if (m.type() === 'error' && !/tile|Failed to load resource/i.test(m.text())) errors.push(m.text()); });
-  const shot = async name => { if (SHOTS) { fs.mkdirSync(SHOTS, {recursive: true}); await page.screenshot({path: path.join(SHOTS, name + '.png')}); } };
+  const shot = async name => { if (SHOTS) { fs.mkdirSync(SHOTS, {recursive: true}); await page.evaluate(() => document.querySelector('#toast').classList.remove('show')); await page.waitForTimeout(300); await page.screenshot({path: path.join(SHOTS, name + '.png')}); } };
   const upload = async (zone, file) => {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#' + zone)]);
     await chooser.setFiles(path.join(EX, file));
   };
+  const html = () => page.evaluate(() => ({theme: document.documentElement.dataset.theme, cls: document.documentElement.className}));
+  const drawerOpen = () => page.evaluate(() => document.documentElement.classList.contains('settings-open'));
+  // Change one setting through the gear, then close the drawer.
+  const setting = async fn => { await page.click('#settings-btn'); await page.waitForTimeout(250); await fn(); await page.keyboard.press('Escape'); await page.waitForTimeout(250); };
+  const setLang = l => setting(() => page.selectOption('#set-lang', l));
 
   await page.goto(URL);
   await page.evaluate(() => localStorage.clear());
@@ -49,15 +54,47 @@ function check(cond, msg) {
   await page.click('#cad-map .basemaps [data-b=satellite]');
   const box = await page.locator('#cad-map').boundingBox();
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  check(/UTM \d+[SN]/.test(await page.textContent('#cad-map .coords')), 'cursor coordinates shown: ' + await page.textContent('#cad-map .coords'));
+  const readout = await page.textContent('#cad-map .coords');
+  check(/E [\d ]+\.\d\s+N [\d ]+\.\d/.test(readout) && /^\d+[SN]$/.test(await page.textContent('#cad-map .coords .z')), 'cursor coordinates shown: ' + readout);
+
+  // ---- settings drawer
+  check(await page.$('.lang') === null, 'no language toggle in the top bar');
+  await page.click('#settings-btn');
+  await page.waitForTimeout(300);
+  check(await drawerOpen() && await page.isVisible('#set-lang'), 'gear opens the settings drawer');
+  check(/^\d+\.\d+\.\d+$/.test(await page.textContent('#set-version')), 'version shown in settings');
+  check(await page.inputValue('#set-basemap') === 'satellite', 'base map setting follows the on-map switch');
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(300);
+  check(!await drawerOpen(), 'Esc closes the settings drawer');
+  await setting(() => page.click('#set-coordfmt [data-v=dms]'));
+  await page.mouse.move(box.x + box.width / 2 + 5, box.y + box.height / 2);
+  const dmsText = await page.textContent('#cad-map .coords');
+  check(/\d+°\d\d′[\d.]+″[NS]/.test(dmsText), 'coordinates in degrees-minutes-seconds: ' + dmsText);
+  await setting(() => page.click('#set-coordfmt [data-v=dd]'));
+  await setting(() => page.click('#set-coords'));
+  check(!await page.isVisible('#cad-map .coords'), 'cursor coordinates can be hidden');
+  await setting(() => page.click('#set-coords'));
+  await setting(() => page.selectOption('#set-datum', 'sad69'));
+  check(await page.inputValue('#cad-datum') === 'sad69', 'default datum preselected for new drawings');
+  await setting(() => page.selectOption('#set-datum', ''));
+  await setting(() => page.click('#set-density [data-v=compact]'));
+  check((await html()).cls.includes('compact'), 'compact density applied');
+  await setting(() => page.click('#set-density [data-v=comfortable]'));
 
   // ---- CAD: local-coordinate drawing is placed with zero input
   await upload('cad-drop', 'network_local.dxf');
   await page.waitForSelector('#cad-status .status.ok', {timeout: 20000});
   check(/Located automatically/.test(await page.textContent('#cad-status')), 'local drawing located automatically');
   check(await page.isVisible('#cad-actions'), 'adjust actions visible');
+  const cb = await page.textContent('#cad-cb');
+  check(/UTM zone\s*23S/.test(cb) && /SIRGAS 2000/.test(cb), 'title-block summary shows datum and zone: ' + cb.replace(/\s+/g, ' '));
   await page.waitForTimeout(800);
   await shot('cad-located');
+  await page.click('#settings-btn');
+  await page.waitForTimeout(400);
+  await shot('settings');
+  await page.keyboard.press('Escape');
 
   // ---- adjust: nudge east 10 m twice, rotate 5°, then apply
   await page.click('#cad-adjust-btn');
@@ -82,6 +119,16 @@ function check(cond, msg) {
   const st = await page.textContent('#cad-status');
   check(/zone 23S/i.test(st) && /Located|Best guess/.test(st), 'UTM drawing without zone placed from priors: ' + st.replace(/\s+/g, ' ').slice(0, 300));
 
+  // ---- privacy: recent locations off, then cleared
+  const saved = () => page.evaluate(() => JSON.parse(localStorage.getItem('projetista.recent') || '[]').length);
+  await setting(async () => { await page.click('#set-recent'); await page.click('#set-clear'); });
+  check(await saved() === 0, 'saved locations cleared');
+  await page.evaluate(() => { document.querySelector('#cad-status').innerHTML = ''; });
+  await upload('cad-drop', 'network_local.dxf');
+  await page.waitForSelector('#cad-status .status.ok', {timeout: 20000});
+  check(await saved() === 0, 'nothing remembered while recent locations are off');
+  await setting(() => page.click('#set-recent'));
+
   // ---- KMZ editor
   await page.click('nav [data-t=edit]');
   await upload('edit-drop', 'network.kmz');
@@ -104,9 +151,9 @@ function check(cond, msg) {
   check(dl2.suggestedFilename().endsWith('.kmz'), 'edited KMZ downloaded');
   const stats = await page.textContent('#edit-stats');
   check(/15 → 13/.test(stats), 'hidden folder removed (stats: ' + stats.replace(/\s+/g, ' ').trim() + ')');
-  const saved = path.join(require('os').tmpdir(), 'projetista-e2e.kmz');
-  await dl2.saveAs(saved);
-  const zip = fs.readFileSync(saved);
+  const kmzPath = path.join(require('os').tmpdir(), 'projetista-e2e.kmz');
+  await dl2.saveAs(kmzPath);
+  const zip = fs.readFileSync(kmzPath);
   check(zip.includes(Buffer.from('files/legend.png')), 'legend image packed in the KMZ');
   check(zip.length > 0, 'KMZ written');
   await page.waitForTimeout(600);
@@ -154,13 +201,29 @@ function check(cond, msg) {
   await shot('tools');
 
   // ---- Portuguese
-  await page.click('.lang [data-lang=pt]');
-  check(await page.textContent('nav [data-t=tools]') === 'Ferramentas', 'PT-BR toggle translates the menu');
+  await setLang('pt');
+  check(await page.textContent('nav [data-t=tools]') === 'Ferramentas', 'PT-BR setting translates the menu');
   await page.click('nav [data-t=cad]');
   await page.waitForTimeout(800);
   check(/Camadas/.test(await page.textContent('#cad-map .legend-box')), 'map layers panel translated');
   check(/Como foi localizado/.test(await page.textContent('#cad-status')), 'location steps translated');
+  check(/Fuso UTM/.test(await page.textContent('#cad-cb')), 'title-block summary translated');
+  await page.click('#settings-btn');
+  check(/Configurações/.test(await page.textContent('#settings')), 'settings drawer translated');
+  await page.keyboard.press('Escape');
   await shot('cad-pt');
+
+  // ---- Blueprint theme survives a reload
+  await setLang('en');
+  await setting(() => page.click('#set-theme [data-v=dark]'));
+  check((await html()).theme === 'dark', 'Blueprint (dark) theme applied');
+  await page.reload();
+  check((await html()).theme === 'dark' && await page.textContent('nav [data-t=tools]') === 'Tools', 'theme and language remembered after reload');
+  await upload('cad-drop', 'network_local.dxf');
+  await page.waitForSelector('#cad-status .status.ok', {timeout: 20000});
+  await page.waitForTimeout(1200);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  await shot('blueprint');
 
   const emoji = (await page.evaluate(() => document.body.innerText)).match(/(?![©®™])\p{Extended_Pictographic}/gu);
   check(!emoji, 'no emoji in the interface' + (emoji ? ': ' + emoji.join(' ') : ''));

@@ -1,5 +1,27 @@
 # Changelog
 
+## 0.4.0
+
+### Added
+- **Settings**, behind a gear in the top bar. Changes apply at once and are remembered.
+  - General: language, theme and density.
+  - Map: default base map, label size, cursor coordinates and their format (decimal degrees or DMS).
+  - Drawings: default datum, online address search, exporting texts and the adjustment step.
+  - Privacy & data: turn recent locations off, clear them, or reset every setting.
+  - About: version, license and privacy notes.
+- **Title-block summary** of each converted drawing: file, datum, UTM zone, units, confidence and centre.
+
+### Changed
+- **A visual identity of its own, taken from technical drawings.**
+  - Ink navy on drafting paper, with one signal-orange accent.
+  - A light *Paper* theme and a dark *Blueprint* theme.
+  - Condensed upper-case labels and monospace coordinates.
+  - Sheet numbers, section markers, a faint drawing grid, and square controls.
+  - Map controls, the layers panel and the coordinate readout follow the theme.
+- The cursor readout is written the way drawings write coordinates: `E 333 354.9  N 7 394 554.3  23S`.
+- The language switch and the info icon moved from the top bar into *Settings*.
+- Language and base-map choices saved by 0.3 are carried over.
+
 ## 0.3.1
 
 ### Changed
