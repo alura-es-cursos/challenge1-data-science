@@ -34,22 +34,25 @@ function check(cond, msg) {
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.click('#' + zone)]);
     await chooser.setFiles(path.join(EX, file));
   };
+  const navText = t => page.textContent(`nav [data-t=${t}] span`).then(x => x.trim());
   const html = () => page.evaluate(() => ({theme: document.documentElement.dataset.theme, cls: document.documentElement.className}));
   const drawerOpen = () => page.evaluate(() => document.documentElement.classList.contains('settings-open'));
   // Change one setting through the gear, then close the drawer.
   const setting = async fn => { await page.click('#settings-btn'); await page.waitForTimeout(250); await fn(); await page.keyboard.press('Escape'); await page.waitForTimeout(250); };
   const setLang = l => setting(() => page.selectOption('#set-lang', l));
 
-  await page.goto(URL);
+  await page.goto(URL, {waitUntil: 'domcontentloaded'});
   await page.evaluate(() => localStorage.clear());
-  await page.reload();
-  check(await page.textContent('nav [data-t=cad]') === 'CAD → KMZ', 'English UI loads');
+  await page.reload({waitUntil: 'domcontentloaded'});
+  check(await navText('cad') === 'CAD' && /CAD → KMZ/.test(await page.textContent('section#cad .panel-head')), 'English UI loads');
+  check((await html()).theme === 'light', 'theme follows the system (light) by default');
+  check(await page.$$eval('[data-icon]:not(:has(svg))', e => e.length) === 0, 'every icon painted');
   await page.waitForTimeout(1200);
   check(tileHosts.has('World_Imagery') && tileHosts.has('Reference/World_Transportation'), 'satellite with road labels is the default base map');
   await page.click('#cad-map .basemaps [data-b=map]');
   await page.waitForTimeout(800);
   check(tileHosts.has('World_Street_Map'), 'street map basemap loads');
-  await page.reload();
+  await page.reload({waitUntil: 'domcontentloaded'});
   check(await page.getAttribute('#cad-map .basemaps button.on', 'data-b') === 'map', 'basemap choice remembered');
   await page.click('#cad-map .basemaps [data-b=satellite]');
   const box = await page.locator('#cad-map').boundingBox();
@@ -95,6 +98,16 @@ function check(cond, msg) {
   await page.waitForTimeout(400);
   await shot('settings');
   await page.keyboard.press('Escape');
+
+  // ---- the floating panel can be hidden to see the whole map
+  await page.click('section#cad .panel-toggle');
+  await page.waitForTimeout(400);
+  check(await page.evaluate(() => document.querySelector('section#cad').classList.contains('collapsed')), 'panel hides');
+  await page.click('section#cad .panel-toggle');
+  await page.waitForTimeout(400);
+  await setting(() => page.click('#set-glass'));
+  check((await html()).cls.includes('no-glass'), 'transparency can be turned off');
+  await setting(() => page.click('#set-glass'));
 
   // ---- adjust: nudge east 10 m twice, rotate 5°, then apply
   await page.click('#cad-adjust-btn');
@@ -202,7 +215,7 @@ function check(cond, msg) {
 
   // ---- Portuguese
   await setLang('pt');
-  check(await page.textContent('nav [data-t=tools]') === 'Ferramentas', 'PT-BR setting translates the menu');
+  check(await navText('tools') === 'Ferramentas', 'PT-BR setting translates the menu');
   await page.click('nav [data-t=cad]');
   await page.waitForTimeout(800);
   check(/Camadas/.test(await page.textContent('#cad-map .legend-box')), 'map layers panel translated');
@@ -213,17 +226,21 @@ function check(cond, msg) {
   await page.keyboard.press('Escape');
   await shot('cad-pt');
 
-  // ---- Blueprint theme survives a reload
+  // ---- dark theme survives a reload
   await setLang('en');
   await setting(() => page.click('#set-theme [data-v=dark]'));
-  check((await html()).theme === 'dark', 'Blueprint (dark) theme applied');
-  await page.reload();
-  check((await html()).theme === 'dark' && await page.textContent('nav [data-t=tools]') === 'Tools', 'theme and language remembered after reload');
+  check((await html()).theme === 'dark', 'dark theme applied');
+  await page.reload({waitUntil: 'domcontentloaded'});
+  check((await html()).theme === 'dark' && await navText('tools') === 'Tools', 'theme and language remembered after reload');
   await upload('cad-drop', 'network_local.dxf');
   await page.waitForSelector('#cad-status .status.ok', {timeout: 20000});
   await page.waitForTimeout(1200);
   await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
-  await shot('blueprint');
+  await shot('dark');
+  await page.setViewportSize({width: 1000, height: 700});
+  await page.waitForTimeout(500);
+  await shot('narrow');
+  await page.setViewportSize({width: 1440, height: 900});
 
   const emoji = (await page.evaluate(() => document.body.innerText)).match(/(?![©®™])\p{Extended_Pictographic}/gu);
   check(!emoji, 'no emoji in the interface' + (emoji ? ': ' + emoji.join(' ') : ''));

@@ -8,16 +8,7 @@
 //! any later version. It is distributed WITHOUT ANY WARRANTY; see the LICENSE
 //! file for details.
 
-mod cad;
-mod geo;
-mod georef;
-mod kml;
-mod kmz;
-mod locate;
-mod mapper;
-mod ops;
-mod pptx;
-mod ui;
+use projetista::{cad, geo, georef, kml, kmz, locate, mapper, ops, pptx, ui};
 
 use anyhow::{Context, Result, bail};
 use clap::{Parser, Subcommand};

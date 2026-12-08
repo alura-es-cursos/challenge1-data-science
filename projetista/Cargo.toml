@@ -1,6 +1,6 @@
 [package]
 name = "projetista"
-version = "0.4.0"
+version = "0.5.0"
 edition = "2024"
 description = "Everyday tools for network designers: DWG/DXF to KMZ with automatic georeferencing, KMZ editor and viewer, rules-based KMZ mapper and PowerPoint generation."
 license = "GPL-3.0-or-later"
@@ -8,7 +8,7 @@ repository = "https://github.com/23Edu4rd0/challenge1-data-science"
 readme = "README.md"
 keywords = ["kmz", "dwg", "dxf", "utm", "gis"]
 categories = ["command-line-utilities", "science::geo"]
-exclude = ["docs/", "tests/"]
+exclude = ["docs/", "tests/", "app/"]
 
 [dependencies]
 anyhow = "1.0.105"
@@ -19,7 +19,12 @@ regex = "1.13.2"
 roxmltree = "0.21.2"
 serde = { version = "1.0.229", features = ["derive"] }
 serde_json = "1.0.154"
-tiny_http = "0.12.0"
 ureq = { version = "2", features = ["json", "proxy-from-env"] }
 webbrowser = "1.2.8"
 zip = { version = "2", default-features = false, features = ["deflate"] }
+
+[workspace]
+members = [".", "app"]
+# The desktop app needs the system web view (WebView2, WKWebView or WebKitGTK);
+# plain `cargo build` builds only the library and the command line.
+default-members = ["."]

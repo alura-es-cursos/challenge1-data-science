@@ -5,6 +5,11 @@
 const $ = s => document.querySelector(s);
 const $$ = s => [...document.querySelectorAll(s)];
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({'&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;'}[c]));
+// In the desktop app (Tauri) the page talks to Rust directly and uses native
+// dialogs; in a browser it talks to the local server.
+const TAURI = window.__TAURI__ || null;
+const invoke = (cmd, args) => TAURI.core.invoke(cmd, args);
+if (TAURI) document.documentElement.classList.add('is-app');
 const store = {
   get(k, d) { try { const v = localStorage.getItem('projetista.' + k); return v === null ? d : JSON.parse(v); } catch (e) { return d; } },
   set(k, v) { try { localStorage.setItem('projetista.' + k, JSON.stringify(v)); } catch (e) { /* private mode */ } },
@@ -14,7 +19,7 @@ const store = {
 // Preferences live in one localStorage entry, merged over the defaults. The settings
 // drawer (gear in the top bar) edits them; every change applies at once.
 const DEFAULTS = {
-  lang: 'system', theme: 'light', density: 'comfortable',
+  lang: 'system', theme: 'system', density: 'comfortable', glass: true,
   basemap: 'satellite', labels: 'md', coords: true, coordfmt: 'dd',
   datum: '', online: true, texts: true, step: '1',
   recent: true,
@@ -37,6 +42,7 @@ function applyLook() {
   h.dataset.labels = settings.labels;
   h.classList.toggle('compact', settings.density === 'compact');
   h.classList.toggle('no-coords', !settings.coords);
+  h.classList.toggle('no-glass', !settings.glass);
 }
 applyLook();
 darkMq.addEventListener('change', () => settings.theme === 'system' && applyLook());
@@ -70,12 +76,23 @@ function show(screen) {
 }
 const current = () => $('.screen.active').id;
 
-function toast(msg, err) {
-  const el = $('#toast'); el.textContent = msg; el.className = 'toast show' + (err ? ' err' : '');
-  clearTimeout(el._h); el._h = setTimeout(() => el.className = 'toast', err ? 7000 : 4200);
+// A short message at the bottom; `action` adds a button, e.g. "Show in folder".
+function toast(msg, err, action) {
+  const el = $('#toast');
+  el.innerHTML = icon(err ? 'triangle-alert' : 'circle-check') + `<span>${esc(msg)}</span>`;
+  if (action) { const b = document.createElement('button'); b.textContent = action.label; b.onclick = action.run; el.appendChild(b); }
+  el.className = 'toast show' + (err ? ' err' : '');
+  clearTimeout(el._h); el._h = setTimeout(() => el.className = 'toast' + (err ? ' err' : ''), err ? 7000 : action ? 6500 : 4200);
 }
 
 async function api(route, body = {}) {
+  if (TAURI) {
+    try { return await invoke('api', {route, body}); } catch (j) {
+      const e = new Error(j && j.code && has('err.' + j.code) ? t('err.' + j.code) : (j && j.error) || String(j));
+      e.code = j && j.code;
+      throw e;
+    }
+  }
   let r;
   try { r = await fetch('/api/' + route, {method: 'POST', body: JSON.stringify(body)}); } catch (e) { throw new Error(t('err.server')); }
   const j = await r.json();
@@ -92,8 +109,10 @@ async function busy(btn, fn) {
   try { return await fn(); } catch (e) { toast(e.message, true); } finally { btn.disabled = false; btn.innerHTML = html; }
 }
 
+const STATUS_ICON = {ok: 'circle-check', warn: 'triangle-alert', ask: 'map-pin'};
 function status(el, kind, html) {
-  el.innerHTML = html ? `<div class="status ${kind}">${kind === 'busy' ? '<span class="spin"></span>' : ''}<div>${html}</div></div>` : '';
+  const lead = kind === 'busy' ? '<span class="spin"></span>' : icon(STATUS_ICON[kind] || 'info');
+  el.innerHTML = html ? `<div class="status ${kind}">${lead}<div>${html}</div></div>` : '';
 }
 
 function fmtBytes(n) { return n > 1048576 ? (n / 1048576).toFixed(2) + ' MB' : (n / 1024).toFixed(1) + ' KB'; }
@@ -108,33 +127,43 @@ function readFile(f) {
     r.onerror = fail; r.readAsDataURL(f);
   });
 }
-const ICON_UP = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M12 15V4m0 0L8 8m4-4 4 4M4 15v4a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-4"/></svg>';
-const ICON_FILE = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6"><path d="M14 3H6a1 1 0 0 0-1 1v16a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V8z"/><path d="M14 3v5h5"/></svg>';
 function dropzone(id, onLoad) {
   const el = document.getElementById(id), accept = el.dataset.accept;
   let chosen = null;
   el._paint = () => {
     el.innerHTML = chosen
-      ? `${ICON_FILE}<div><b>${esc(chosen.name)}</b>${fmtBytes(chosen.size)} · ${esc(t('drop.change'))}</div>`
-      : `${ICON_UP}<div><b>${esc(t('drop.here'))}</b>${esc(t('drop.or_click'))} (${accept.replaceAll(',', ', ')})</div>`;
+      ? `<span class="dz">${icon('file')}</span><div><b>${esc(chosen.name)}</b>${fmtBytes(chosen.size)} · ${esc(t('drop.change'))}</div>`
+      : `<span class="dz">${icon('upload')}</span><div><b>${esc(t('drop.here'))}</b>${esc(t('drop.or_click'))} (${accept.replaceAll(',', ', ')})</div>`;
   };
   el._paint();
   const inp = document.createElement('input'); inp.type = 'file'; inp.accept = accept; inp.hidden = true; document.body.appendChild(inp);
+  // `f` is a browser File, or {name, path, size} from the desktop app (read by Rust).
   const use = async f => {
     if (!f) return;
     chosen = f;
-    files[id] = await readFile(f);
+    files[id] = f.path ? {name: f.name, path: f.path} : await readFile(f);
     el.classList.add('full'); el._paint();
     if (onLoad) try { await onLoad(files[id]); } catch (e) { toast(e.message, true); }
   };
-  el.onclick = () => inp.click();
+  el.onclick = async () => {
+    if (!TAURI) return inp.click();
+    try { use(await invoke('open_file', {accept})); } catch (e) { toast(String(e.error || e), true); }
+  };
   inp.onchange = () => { use(inp.files[0]); inp.value = ''; };
   el.ondragover = e => { e.preventDefault(); e.stopPropagation(); el.classList.add('over'); };
   el.ondragleave = () => el.classList.remove('over');
   el.ondrop = e => { e.preventDefault(); e.stopPropagation(); el.classList.remove('over'); $('#overlay').classList.remove('show'); use(e.dataTransfer.files[0]); };
   zones[id] = {use};
 }
-function save(a) {
+const baseName = p => p.split(/[\\/]/).pop();
+async function save(a) {
+  if (TAURI) {
+    try {
+      const path = await invoke('save_file', {name: a.name, b64: a.b64});
+      if (path) toast(t('save.saved', {name: baseName(path)}), false, {label: t('save.show'), run: () => invoke('reveal', {path})});
+    } catch (e) { toast(String(e.error || e), true); }
+    return;
+  }
   const bin = atob(a.b64), u = new Uint8Array(bin.length);
   for (let i = 0; i < bin.length; i++) u[i] = bin.charCodeAt(i);
   const url = URL.createObjectURL(new Blob([u]));
@@ -143,8 +172,8 @@ function save(a) {
 }
 function offerDownload(sel, file, auto = true) {
   const el = $(sel);
-  el.innerHTML = `<span class="fname">${ICON_FILE.replace('<svg', '<svg class="i"')}<b>${esc(file.name)}</b><span class="muted">${fmtBytes(file.size || 0)}</span></span>`;
-  const b = document.createElement('button'); b.className = 'btn sm'; b.textContent = t('common.download');
+  el.innerHTML = `<span class="fname">${icon('file')}<div><b>${esc(file.name)}</b><span class="muted">${fmtBytes(file.size || 0)}</span></div></span>`;
+  const b = document.createElement('button'); b.className = 'btn sm'; b.innerHTML = icon('download') + esc(t(TAURI ? 'common.save' : 'common.download'));
   b.onclick = () => save(file); el.appendChild(b); el.classList.add('show');
   if (auto) save(file);
 }
@@ -156,14 +185,34 @@ window.addEventListener('dragleave', () => { if (--dragDepth <= 0) { dragDepth =
 window.addEventListener('dragover', e => e.preventDefault());
 window.addEventListener('drop', e => {
   e.preventDefault(); dragDepth = 0; $('#overlay').classList.remove('show');
-  const f = e.dataTransfer.files[0]; if (!f) return;
+  routeFile(e.dataTransfer.files[0]);
+});
+function routeFile(f) {
+  if (!f) return;
   const ext = f.name.split('.').pop().toLowerCase();
   const kmz = current() === 'map' ? ['map', 'map-drop'] : ['edit', 'edit-drop'];
   const table = current() === 'ppt' ? ['ppt', 'ppt-data'] : ['tools', 'pt-drop'];
   const r = {dwg: ['cad', 'cad-drop'], dxf: ['cad', 'cad-drop'], kmz, kml: kmz, pptx: ['ppt', 'ppt-template'], csv: table, json: table, txt: table}[ext];
   if (!r) return toast(t('drop.unknown', {ext}), true);
   show(r[0]); zones[r[1]].use(f);
-});
+}
+// Desktop app: the window receives the dropped files' paths.
+if (TAURI) {
+  const {listen} = TAURI.event;
+  listen('tauri://drag-enter', () => $('#overlay').classList.add('show'));
+  listen('tauri://drag-leave', () => $('#overlay').classList.remove('show'));
+  listen('tauri://drag-drop', async e => {
+    $('#overlay').classList.remove('show');
+    const path = (e.payload.paths || [])[0];
+    if (path) routeFile(await invoke('stat_file', {path}));
+  });
+  // Web links open in the default browser; no web-page context menu.
+  document.addEventListener('click', e => {
+    const a = e.target.closest('a[href^="https://"]');
+    if (a) { e.preventDefault(); invoke('open_url', {url: a.href}).catch(() => {}); }
+  });
+  document.addEventListener('contextmenu', e => { if (!e.target.closest('input, textarea')) e.preventDefault(); });
+}
 
 // ------------------------------------------------------------------ map viewer
 const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/';
@@ -181,7 +230,6 @@ const BASEMAPS = {
     tiles(ESRI + 'Canvas/World_Light_Gray_Reference/MapServer/tile/{z}/{y}/{x}', {maxNativeZoom: 16})]},
   terrain: {light: true, make: () => [tiles(ESRI + 'World_Topo_Map/MapServer/tile/{z}/{y}/{x}', {attribution: 'Tiles © Esri'})]},
 };
-const SVG_FIT = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5"/><rect x="9" y="9" width="6" height="6"/></svg>';
 
 // Geographic (SIRGAS 2000 / WGS84) -> UTM, for the cursor readout.
 function toUtm(lat, lon) {
@@ -212,11 +260,11 @@ class Viewer {
     const m = L.map(this.el, {zoomControl: false, preferCanvas: true, attributionControl: true});
     this.map = m;
     m.attributionControl.setPrefix('<a href="https://leafletjs.com">Leaflet</a>');
-    L.control.zoom({position: 'topleft', zoomInTitle: '+', zoomOutTitle: '−'}).addTo(m);
+    L.control.zoom({position: 'topleft', zoomInText: icon('plus'), zoomOutText: icon('minus'), zoomInTitle: '+', zoomOutTitle: '−'}).addTo(m);
     // zoom to data
     const Fit = L.Control.extend({onAdd: () => {
       const d = L.DomUtil.create('div', 'leaflet-bar');
-      this.fitBtn = L.DomUtil.create('a', '', d); this.fitBtn.href = '#'; this.fitBtn.innerHTML = SVG_FIT; this.fitBtn.setAttribute('role', 'button');
+      this.fitBtn = L.DomUtil.create('a', '', d); this.fitBtn.href = '#'; this.fitBtn.innerHTML = icon('scan'); this.fitBtn.setAttribute('role', 'button');
       L.DomEvent.on(this.fitBtn, 'click', e => { L.DomEvent.preventDefault(e); L.DomEvent.stopPropagation(e); this.fit(); });
       return d;
     }});
@@ -317,7 +365,11 @@ class Viewer {
     if (!this.layer) return;
     setTimeout(() => {
       this.map.invalidateSize();
-      try { this.map.fitBounds(this.layer.getBounds(), {padding: [40, 40], maxZoom: 19}); } catch (e) { /* empty */ }
+      // Keep the data clear of the floating panel.
+      const screen = this.el.parentElement, panel = screen.querySelector('.panel');
+      const covered = panel && !screen.classList.contains('collapsed') && getComputedStyle(panel).position === 'absolute'
+        ? panel.getBoundingClientRect().right - this.el.getBoundingClientRect().left : 0;
+      try { this.map.fitBounds(this.layer.getBounds(), {paddingTopLeft: [covered + 50, 60], paddingBottomRight: [50, 60], maxZoom: 19}); } catch (e) { /* empty */ }
     }, 60);
   }
   legend() {
@@ -331,7 +383,7 @@ class Viewer {
       return `<label title="${esc(o.rename || x.name)}"><input type="checkbox" data-g="${esc(x.name)}" ${this.hidden.has(x.name) ? '' : 'checked'}>` +
         `<span class="sw ${kindOf(x)}" style="--c:${o.color || x.color}"></span><span class="nm">${esc(o.rename || x.name)}</span><span class="ct">${x.count}</span></label>`;
     }).join('');
-    this.legendEl.innerHTML = `<div class="lb-head">${esc(t('viewer.layers'))} <span>${g.length}</span></div><div class="lb-body">${rows}</div>`;
+    this.legendEl.innerHTML = `<div class="lb-head">${icon('layers')}${esc(t('viewer.layers'))} <span>${g.length}</span></div><div class="lb-body">${rows}</div>`;
     this.legendEl.querySelector('.lb-head').onclick = () => {
       const c = this.legendEl.classList.toggle('collapsed'); store.set('layers_collapsed', c);
     };
@@ -1050,7 +1102,7 @@ function setSetting(k, v) {
   settings[k] = v;
   store.set('settings', settings);
   if (k === 'lang') { LANG = v === 'system' ? sysLang() : v; applyI18n(); }
-  if (['theme', 'density', 'labels', 'coords'].includes(k)) applyLook();
+  if (['theme', 'density', 'labels', 'coords', 'glass'].includes(k)) applyLook();
   if (k === 'basemap') Object.values(viewers).forEach(w => w.map && w.setBase(v));
   if (['datum', 'online', 'texts', 'step'].includes(k)) applyDrawingDefaults();
   paintSettings();
@@ -1098,6 +1150,13 @@ document.addEventListener('keydown', e => {
 }, true);
 rerenders.push(paintSettings);
 
+// Hide or show the floating panel to see the whole map.
+$$('.panel-toggle').forEach(b => b.onclick = () => {
+  b.parentElement.classList.toggle('collapsed');
+  setTimeout(() => Object.values(viewers).forEach(v => v.map && v.map.invalidateSize()), 320);
+});
+
 applyDrawingDefaults();
+paintIcons();
 applyI18n();
 checkConverter();

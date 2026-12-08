@@ -3,8 +3,9 @@
 **Everyday tools for network designers**: power, telecom, water and gas.
 It turns CAD drawings into KMZ files that land in the right place, and lets you edit and colour KMZ files.
 It also builds PowerPoint presentations from spreadsheets.
-Everything runs on your own computer, in a map-first window: satellite imagery with street names by default, plus street, light and terrain maps.
-The interface is styled like a drawing sheet, with a title block, monospace coordinates and one orange accent, in a light *Paper* theme or a dark *Blueprint* theme.
+Everything runs on your own computer, in a **native desktop app** for Windows, macOS and Linux.
+The map fills the window (satellite imagery with street names by default, plus street, light and terrain maps), and the tools float over it in rounded, frosted-glass panels.
+There is a light and a dark theme, and by default it follows your computer.
 You do not need to know the command line.
 
 ![CAD to KMZ, located automatically](docs/screenshots/cad-located.jpg)
@@ -58,26 +59,46 @@ The panel *"How it was located"* shows every attempt. If the place is slightly o
 
 ### Settings
 
-The gear in the top bar opens *Settings*. Changes apply at once and are kept in your browser.
+The gear at the bottom of the side bar opens *Settings*. Changes apply at once and are kept on your computer.
 
 | Section | Options |
 |---|---|
-| **General** | language (system, English, Português), theme (*Paper*, *Blueprint* or follow the system), density (comfortable or compact) |
+| **General** | language (system, English, Português), theme (light, dark or follow the system), density (comfortable or compact), transparency of the panels |
 | **Map** | default base map, label size, cursor coordinates on/off, lat/lon in decimal degrees or degrees-minutes-seconds |
 | **Drawings** | default datum, searching addresses online, exporting texts, adjustment step. The CAD options can still override them for one drawing. |
 | **Privacy & data** | remember recent locations on/off, clear the saved locations, reset all settings |
 
-| Settings | *Blueprint* theme |
+| Settings | Dark theme |
 |---|---|
-| ![Settings](docs/screenshots/settings.jpg) | ![Blueprint theme](docs/screenshots/blueprint.jpg) |
+| ![Settings](docs/screenshots/settings.jpg) | ![Dark theme](docs/screenshots/dark.jpg) |
 
 ## Install
 
-### Download
+### Download the desktop app (recommended)
 
-Ready-made programs for Windows, macOS and Linux are attached to each [release](https://github.com/23Edu4rd0/challenge1-data-science/releases).
-Download the one for your system, then double-click it. Your browser opens with the interface.
-Keep the small console window open while you use it, or close it with the **Quit** button.
+Installers are attached to each [release](https://github.com/23Edu4rd0/challenge1-data-science/releases):
+
+| System | File |
+|---|---|
+| Windows 10/11 | `Projetista_…_x64-setup.exe` (or the `.msi`) |
+| macOS, Apple silicon | `Projetista_…_aarch64.dmg` |
+| macOS, Intel | `Projetista_…_x64.dmg` |
+| Linux | `Projetista_…_amd64.deb` or `Projetista_…_amd64.AppImage` |
+
+Projetista opens in its own window, with native *Open* and *Save* dialogs; you can also drop files on the window.
+There is no browser tab and no console window.
+
+The installers are not yet code-signed, so the first launch shows a warning:
+
+- **Windows:** in the *Windows protected your PC* box, click *More info*, then *Run anyway*.
+- **macOS:** right-click the app in *Applications* and choose *Open*, or allow it in *System Settings → Privacy & Security*.
+
+The Windows app uses Microsoft Edge WebView2, which is part of Windows 10 and 11; the installer adds it if it is missing.
+
+### Command-line program
+
+The same release has a single-file command-line program (`projetista-cli-…`) for scripts and batch work.
+Run it without arguments to open the interface in your browser instead of a window.
 
 ### Build from source
 
@@ -86,7 +107,15 @@ You need [Rust](https://rustup.rs) 1.85 or newer.
 ```sh
 cd projetista
 cargo build --release
-./target/release/projetista        # opens the interface
+./target/release/projetista        # command line; opens the interface in a browser
+```
+
+The desktop app is built with [Tauri](https://tauri.app). On Linux, install the WebKitGTK libraries first
+(`sudo apt install libwebkit2gtk-4.1-dev libgtk-3-dev librsvg2-dev` on Debian/Ubuntu).
+
+```sh
+cargo run --release -p projetista-app                 # run the desktop app
+cd app && npx @tauri-apps/cli@^2 build                # build installers for this system
 ```
 
 ### Opening DWG files
@@ -182,20 +211,22 @@ The shifts are IBGE's official three-parameter translations. Accuracy is about 1
 
 ## Privacy
 
-Projetista runs as a small local web server on `127.0.0.1` that only your computer can reach. Your files never leave your machine. The internet is used only for:
+Your files never leave your machine: the desktop app reads them directly, and the command-line program's browser interface talks only to a local server on `127.0.0.1`. The internet is used only for:
 
 - **address searches**, through [OpenStreetMap Nominatim](https://nominatim.org). Projetista sends one request per second at most, following its [usage policy](https://operations.osmfoundation.org/policies/nominatim/). You can turn off searching for addresses found in drawings in *Settings*, in the CAD *Options*, or with `--offline`;
 - **map backgrounds**, from Esri's public map services (satellite imagery with road and place labels, street map, light grey map, terrain). Without internet the drawing is still shown, without the background.
 
-Recent project locations are remembered in your browser only, to help place the next drawing. You can turn this off, or clear them, in *Settings → Privacy & data*.
+Recent project locations are remembered on your computer only, to help place the next drawing. You can turn this off, or clear them, in *Settings → Privacy & data*.
 
 ## Project layout
 
 ```
+app/           desktop app (Tauri): native window, Open/Save dialogs, installers
 src/
+  lib.rs       library used by the command line and the desktop app
   main.rs      command line
-  ui.rs        local web server + JSON API for the interface
-  ui/          interface (HTML/JS, EN + PT-BR texts, vendored Leaflet)
+  ui.rs        the interface's API (in-process for the app, local web server for the browser)
+  ui/          interface (HTML/CSS/JS, EN + PT-BR texts, Leaflet, Inter and JetBrains Mono fonts, Lucide icons)
   cad.rs       DXF reader (+ DWG through an external converter), AutoCAD GEODATA
   locate.rs    automatic location pipeline
   georef.rs    transforms, address search, fitting a drawing to a reference

@@ -1,0 +1,7 @@
+{
+  "$schema": "../gen/schemas/desktop-schema.json",
+  "identifier": "default",
+  "description": "The main window may use Projetista's own commands and listen to window events (file drops).",
+  "windows": ["main"],
+  "permissions": ["core:default"]
+}

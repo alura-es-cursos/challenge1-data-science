@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.5.0
+
+### Added
+- **Desktop app** for Windows, macOS and Linux, built with Tauri.
+  - Its own window: no browser tab, no console window, no local server.
+  - Native *Open* and *Save* dialogs, which remember the last folder. After saving, *Show in folder* opens it in Explorer, Finder or the file manager.
+  - Files dropped on the window open in the right tool.
+  - Files are read straight from disk instead of being copied through the page, so large drawings open faster.
+  - Installers: NSIS and MSI for Windows, DMG for macOS (Apple silicon and Intel), DEB and AppImage for Linux.
+- Settings: **Transparency** (frosted-glass panels on or off).
+- A button to hide the tool panel and see the whole map.
+
+### Changed
+- **A new, modern look.**
+  - A side bar with icons, and the tool panel floating over a full-window map.
+  - Rounded, frosted-glass panels with soft shadows, and a warm orange gradient for the main actions.
+  - The Inter typeface, with JetBrains Mono for coordinates; Lucide icons throughout.
+  - Pill-shaped base-map switch, segmented controls and switches; smooth transitions that respect *reduce motion*.
+  - Light and dark themes; the default for new users follows the computer. A theme chosen in 0.4 is kept (*Paper* is now *Light*, *Blueprint* is *Dark*).
+  - The drawing summary is shown as rounded tiles.
+- *Zoom to data* keeps the drawing clear of the floating panel.
+- The command-line program is now published as `projetista-cli-…`; `projetista ui` still opens the interface in a browser.
+- The project is a Cargo workspace: the `projetista` library and command line, and the `app` crate.
+
+### Fixed
+- In the browser version, the page could stay blank while loading, now and then, because one of its files never arrived. The small built-in web server was replaced: each request gets its own connection and its files are sent in parallel.
+
+### Security
+- The browser version's local server now answers only its own page. Other web sites cannot call it, even by pointing a domain name at 127.0.0.1.
+
 ## 0.4.0
 
 ### Added
